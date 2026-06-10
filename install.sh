@@ -11,6 +11,8 @@ sudo apt install -y gnome-tweaks
 sudo apt install -y gnome-shell-extension-manager
 sudo apt install -y python3.12-venv
 sudo apt install -y lsd bat
+mkdir -p ~/.local/bin
+ln -sf /usr/bin/batcat ~/.local/bin/bat
 sudo apt install -y libxcb-cursor-dev
 curl -sS https://starship.rs/install.sh | sh
 
@@ -45,9 +47,9 @@ cp -r /home/heracle/dotfiles/kitty /home/heracle/.config
 cp -r /home/heracle/dotfiles/.zshrc /home/heracle
 cp /home/heracle/dotfiles/starship.toml /home/heracle/.config
 
-curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim.appimage
-chmod u+x nvim.appimage
-sudo mv nvim.appimage /usr/local/bin/nvim
+curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.appimage
+chmod u+x nvim-linux-x86_64.appimage
+sudo mv nvim-linux-x86_64.appimage /usr/local/bin/nvim
 
 git clone https://github.com/LazyVim/starter ~/.config/nvim
 cp -r /home/heracle/dotfiles/nvim /home/heracle/.config

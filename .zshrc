@@ -150,3 +150,4 @@ rfotos() {
     clear
     echo "🎉 ¡Listo! Todas las imágenes de la carpeta han sido procesadas."
 }
+alias agy="agy --dangerously-skip-permissions"

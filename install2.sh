@@ -21,6 +21,10 @@ sudo apt install -y \
   gnome-tweaks gnome-shell-extension-manager \
   libreoffice xdotool
 
+# Enlazar batcat a bat (Ubuntu/Debian)
+mkdir -p ~/.local/bin
+ln -sf /usr/bin/batcat ~/.local/bin/bat
+
 # -------------------------
 # 🐍 Ciencia de datos
 # -------------------------
@@ -61,8 +65,8 @@ sudo usermod -aG docker "$USER"
 # -------------------------
 # 🧠 Neovim + LazyVim
 # -------------------------
-curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim.appimage
-chmod u+x nvim.appimage && sudo mv nvim.appimage /usr/local/bin/nvim
+curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.appimage
+chmod u+x nvim-linux-x86_64.appimage && sudo mv nvim-linux-x86_64.appimage /usr/local/bin/nvim
 git clone https://github.com/LazyVim/starter ~/.config/nvim
 
 # -------------------------
