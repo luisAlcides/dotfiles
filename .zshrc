@@ -2,7 +2,6 @@
 eval "$(starship init zsh)"
 export PATH=$HOME/.local/bin:/opt/nvim-linux64/bin:$PATH
 export TERMINAL=kitty
-
 # Completado inteligente
 autoload -Uz compinit && compinit
 zstyle ':completion:*' menu select=long
@@ -51,6 +50,8 @@ alias ga="git add ."
 alias gc="git commit -m"
 alias gp="git push"
 
+#antigravity
+alias agy=agy --yes
 
 
 alias venv='source .venv/bin/activate || source venv/bin/activate || source env/bin/activate'
@@ -75,9 +76,6 @@ source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null
 eval "$(/home/heracle/anaconda3/bin/conda shell.zsh hook)"
 conda deactivate
 
-# >>> railway initialize >>>
-source "$HOME/.railway/env"
-# <<< railway initialize <<<
 
 alias res='/home/heracle/work/respaldos/respaldos-todos.sh'
 
@@ -87,9 +85,15 @@ export PATH="/home/heracle/.local/bin:$PATH"
 
 # Función rápida para renombrar imágenes en la misma terminal usando Chafa
 rfotos() {
-    # Validar que existan archivos .jpeg
-    if ! expr "$(echo *.jpeg)" : '.*\.jpeg$' >/dev/null; then
-        echo "❌ No se encontraron archivos .jpeg en esta carpeta."
+    # Permitir coincidencia de mayúsculas/minúsculas y globs nulos
+    setopt localoptions nullglob nocaseglob
+
+    local -a files
+    files=(*.(jpg|jpeg|png|gif|webp|bmp|tiff|tif|avif))
+
+    # Validar que existan archivos de imagen
+    if (( ${#files} == 0 )); then
+        echo "❌ No se encontraron imágenes en esta carpeta."
         return 1
     fi
 
@@ -99,7 +103,7 @@ rfotos() {
         return 1
     fi
 
-    for f in *.jpeg; do
+    for f in "${files[@]}"; do
         clear
         echo "======================================================================="
         echo " Archivo actual: $f"
@@ -150,4 +154,9 @@ rfotos() {
     clear
     echo "🎉 ¡Listo! Todas las imágenes de la carpeta han sido procesadas."
 }
+
+# >>> railway initialize >>>
+source "$HOME/.railway/env"
+# <<< railway initialize <<<
 alias agy="agy --dangerously-skip-permissions"
+
