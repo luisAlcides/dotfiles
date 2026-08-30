@@ -1,172 +1,201 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
+# ── Paleta (Kanagawa wave) ───────────────────────────────────
+#   base #1f1f28 · verde #98bb6c · azul #7e9cd8 · violeta #957fb8
+#   amarillo #e6c384 · rojo #e46876 · aqua #7aa89f · naranja #ffa066
+#   gris #727169 · texto #dcd7ba
+#
+# Regla de diseño: TODO lo que sea un "entorno activado" se pinta
+# como badge con FONDO de color. Lo informativo va en gris plano.
+
 format = """
-[](surface0)\
 $os\
 $username\
-[](bg:peach fg:surface0)\
-$directory\
-[](fg:peach bg:green)\
+${custom.dir_rainbow}\
 $git_branch\
+$git_state\
 $git_status\
-[](fg:green bg:teal)\
-$c\
+$fill\
+$python\
+${custom.venv_off}\
+$conda\
+$nix_shell\
+$direnv\
+$kubernetes\
+$aws\
+$docker_context\
+$nodejs\
 $rust\
 $golang\
-$nodejs\
-$php\
-$java\
-$kotlin\
-$haskell\
-$python\
-[](fg:teal bg:blue)\
-$docker_context\
-[](fg:blue bg:purple)\
-$python_venv\
-[ ](fg:purple)\
-$line_break$character"""
+$package\
+$jobs\
+$cmd_duration\
+$status\
+$battery\
+$time
+$character"""
 
-palette = 'catppuccin_gruvboxish'
+add_newline = true
 
-[palettes.catppuccin_gruvboxish]
-rosewater = "#fbf1c7"
-flamingo = "#fe8019"
-pink = "#d3869b"
-orange = "#fabd2f"
-red = "#cc241d"
-maroon = "#fb4934"
-peach = "#fe8019"
-yellow = "#d79921"
-green = "#98971a"
-teal = "#8ec07c"
-sky = "#83a598"
-sapphire = "#458588"
-blue = "#83a598"
-lavender = "#b16286"
-text = "#ebdbb2"
-subtext1 = "#d5c4a1"
-subtext0 = "#bdae93"
-overlay2 = "#a89984"
-overlay1 = "#928374"
-overlay0 = "#7c6f64"
-surface2 = "#665c54"
-surface1 = "#504945"
-surface0 = "#3c3836"
-base = "#282828"
-mantle = "#1d2021"
-crust = "#282828"
+[fill]
+symbol = ' '
 
 [os]
 disabled = false
-style = "bg:surface0 fg:text"
+style = "fg:#98bb6c bold"
+format = '[$symbol ]($style)'
 
 [os.symbols]
-Windows = "󰍲"
-Ubuntu = "󰕈"
-SUSE = ""
-Raspbian = "󰐿"
-Mint = "󰣭"
-Macos = ""
-Manjaro = ""
-Linux = "󰌽"
-Gentoo = "󰣨"
-Fedora = "󰣛"
-Alpine = ""
-Amazon = ""
-Android = ""
-Arch = "󰣇"
-Artix = "󰣇"
-CentOS = ""
-Debian = "󰣚"
-Redhat = "󱄛"
-RedHatEnterprise = "󱄛"
+Mint = ""
+Ubuntu = ""
+Debian = ""
+Linux = ""
 
 [username]
-show_always = true
-style_user = "bg:surface0 fg:text"
-style_root = "bg:surface0 fg:text"
-format = '[ $user ]($style)'
+show_always = false
+style_user = "fg:#7e9cd8 bold"
+style_root = "fg:#e46876 bold"
+format = '[$user ]($style)'
 
+# El path va coloreado carpeta a carpeta por dir_rainbow.sh (paleta Kanagawa),
+# que ya replica truncation_length = 3 y truncate_to_repo.
 [directory]
-style = "fg:mantle bg:peach"
-format = "[ $path ]($style)"
-truncation_length = 3
-truncation_symbol = "…/"
+disabled = true
 
-[directory.substitutions]
-"Documents" = "󰈙 "
-"Downloads" = " "
-"Music" = "󰝚 "
-"Pictures" = " "
-"Developer" = "󰲋 "
+[custom.dir_rainbow]
+description = "Path con cada carpeta en un color de Kanagawa"
+shell = ["sh"]
+when = true
+command = "/home/heracle/.config/starship/dir_rainbow.sh"
+format = '[󰉋 ](fg:#e46876)$output '
+
 
 [git_branch]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol $branch ](fg:base bg:green)]($style)'
+symbol = ""
+style = "fg:#98bb6c"
+format = '[$symbol $branch]($style) '
 
 [git_status]
-style = "bg:teal"
-format = '[[($all_status$ahead_behind )](fg:base bg:green)]($style)'
+style = "fg:#e6c384"
+format = '[$all_status$ahead_behind]($style) '
 
-[nodejs]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
+# Rebase / merge / cherry-pick en curso: también es un "estado activo"
+[git_state]
+format = '[ $state( $progress_current/$progress_total) ](fg:#1f1f28 bg:#ffa066 bold) '
 
-[c]
-symbol = " "
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
+# ══ ENTORNOS ACTIVOS: badges con fondo ═══════════════════════
 
-[rust]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
-
-[golang]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
-
-[php]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
-
-[java]
-symbol = " "
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
-
-[kotlin]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
-
-[haskell]
-symbol = ""
-style = "bg:teal"
-format = '[[ $symbol( $version) ](fg:base bg:teal)]($style)'
-
+# Python: versión en gris; el venv activo como badge VERDE.
 [python]
-symbol = "  "
-style = "bg:teal"
-format = '[[${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )](fg:base bg:teal)]($style)'
+symbol = "󰌠"
+style = "fg:#938aa9"
+format = '[$symbol ($version)]($style)[( 󰆧 $virtualenv )](fg:#1f1f28 bg:#98bb6c bold) '
+detect_extensions = ["py"]
+
+# Aviso ROJO: el proyecto tiene venv pero NO está activado.
+[custom.venv_off]
+description = "El proyecto tiene un venv pero no está activado"
+shell = ["sh"]
+when = '[ -z "$VIRTUAL_ENV" ] && { [ -d .venv ] || [ -d venv ] || [ -d env ]; }'
+command = 'echo "venv OFF"'
+format = '[ 󰅚 $output ](fg:#1f1f28 bg:#e46876 bold) '
+
+[conda]
+symbol = ""
+ignore_base = true
+format = '[ $symbol $environment ](fg:#1f1f28 bg:#7aa89f bold) '
+
+[nix_shell]
+symbol = "󱄅"
+heuristic = true
+format = '[ $symbol $state( $name) ](fg:#1f1f28 bg:#7e9cd8 bold) '
+
+# direnv: distingue cargado (verde) de pendiente de `direnv allow`
+[direnv]
+disabled = false
+symbol = "󰙨"
+format = '[ $symbol $loaded ](fg:#1f1f28 bg:#e6c384 bold) '
+allowed_msg = "ok"
+not_allowed_msg = "sin permiso"
+denied_msg = "denegado"
+loaded_msg = "cargado"
+unloaded_msg = "descargado"
+
+[kubernetes]
+disabled = false
+symbol = "󱃾"
+format = '[ $symbol $context( · $namespace) ](fg:#1f1f28 bg:#957fb8 bold) '
+
+[aws]
+symbol = "󰸏"
+format = '[ $symbol $profile( · $region) ](fg:#1f1f28 bg:#ffa066 bold) '
 
 [docker_context]
-symbol = ""
-style = "bg:mantle"
-format = '[[ $symbol( $context) ](fg:#83a598 bg:color_bg3)]($style)'
+symbol = ""
+only_with_files = true
+format = '[ $symbol $context ](fg:#1f1f28 bg:#6a9589 bold) '
 
-[line_break]
+# ══ Informativo (gris discreto) ══════════════════════════════
+
+[nodejs]
+symbol = ""
+style = "fg:#938aa9"
+format = '[$symbol($version) ]($style)'
+
+[rust]
+symbol = ""
+style = "fg:#938aa9"
+format = '[$symbol($version) ]($style)'
+
+[golang]
+symbol = ""
+style = "fg:#938aa9"
+format = '[$symbol($version) ]($style)'
+
+[package]
+symbol = "󰏗"
+style = "fg:#727169"
+format = '[$symbol $version ]($style)'
+
+# ══ Estado del shell ═════════════════════════════════════════
+
+[jobs]
+symbol = "󰜎"
+style = "fg:#e6c384 bold"
+number_threshold = 1
+format = '[$symbol$number ]($style)'
+
+[cmd_duration]
+min_time = 2_000
+style = "fg:#ffa066"
+format = '[󱎫 $duration]($style) '
+
+# Código de salida visible cuando algo falla
+[status]
 disabled = false
+symbol = "󰅙"
+style = "fg:#e46876 bold"
+format = '[$symbol $status]($style) '
+map_symbol = true
+pipestatus = true
+
+[battery]
+full_symbol = "🔋"
+charging_symbol = "🔌"
+discharging_symbol = "⚡"
+format = '[$symbol$percentage ]($style)'
+
+[[battery.display]]
+threshold = 25
+style = "fg:#e46876"
+
+[time]
+disabled = false
+time_format = "%R"
+style = "fg:#727169"
+format = '[$time]($style)'
 
 [character]
-disabled = false
-success_symbol = '[](bold fg:green)'
-error_symbol = '[](bold fg:red)'
-vimcmd_symbol = '[](bold fg:green)'
-vimcmd_replace_one_symbol = '[](bold fg:purple)'
-vimcmd_replace_symbol = '[](bold fg:purple)'
-vimcmd_visual_symbol = '[](bold fg:lavender)'
+success_symbol = "[❯](bold fg:#98bb6c)"
+error_symbol = "[❯](bold fg:#e46876)"
+vimcmd_symbol = "[❮](bold fg:#e6c384)"
