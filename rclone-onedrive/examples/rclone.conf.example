@@ -1,0 +1,25 @@
+# Ejemplo de ~/.config/rclone/rclone.conf para un OneDrive de empresa.
+# NO subir el archivo real: contiene el token OAuth de tu cuenta.
+#
+# Crear el remote con:
+#   rclone config
+# y elegir: n (new) -> nombre "onedrive" -> tipo "onedrive"
+#   -> autenticar en el navegador
+#   -> elegir el drive correcto en la lista que ofrece rclone
+#
+# CUIDADO al elegir el drive: en cuentas de empresa rclone lista varias
+# bibliotecas y es facil escoger una equivocada (p. ej. "PersonalCacheLibrary",
+# cuya raiz solo contiene "WebPartCache"). El drive correcto es el que al
+# listarlo muestra tus carpetas:
+#   rclone lsd onedrive:
+#
+# Si ya tienes un token valido pero apuntando al drive equivocado, basta con
+# corregir drive_id; el id correcto lo da:
+#   curl -H "Authorization: Bearer <access_token>" \
+#        https://graph.microsoft.com/v1.0/me/drive
+
+[onedrive]
+type = onedrive
+token = {"access_token":"...","token_type":"Bearer","refresh_token":"...","expiry":"..."}
+drive_id = b!EL_ID_DE_TU_DRIVE
+drive_type = business

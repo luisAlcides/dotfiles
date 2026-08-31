@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=hicolor
+Comment=Iconos del indicador de OneDrive
+Directories=scalable/status
+
+[scalable/status]
+Size=16
+MinSize=8
+MaxSize=512
+Context=Status
+Type=Scalable

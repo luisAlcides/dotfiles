@@ -1,0 +1,17 @@
+# --- Archivos sensibles: NUNCA subir ---
+# Token OAuth de OneDrive y credenciales de la API local de rclone.
+rclone.conf
+rc.env
+**/rclone.conf
+**/rc.env
+.config/rclone/
+# Los .example si se suben (llevan solo marcadores de posicion)
+!**/rclone.conf.example
+!**/rc.env.example
+
+# --- Basura ---
+*.bak
+*.bak-*
+__pycache__/
+*.pyc
+.DS_Store
