@@ -1,12 +1,20 @@
 [Unit]
 Description=Montaje de OneDrive con rclone
 Documentation=https://rclone.org/commands/rclone_mount/
-After=network-online.target
-Wants=network-online.target
+After=network-online.target nss-lookup.target systemd-resolved.service
+Wants=network-online.target nss-lookup.target
+# network-online.target garantiza IP, no que el DNS resuelva. Sin esto el
+# arranque falla ~5 min con "lookup login.microsoftonline.com: server
+# misbehaving" al refrescar el token OAuth. No rendirse tras N reintentos.
+StartLimitIntervalSec=0
 
 [Service]
 Type=notify
 EnvironmentFile=%h/.config/rclone/rc.env
+# Espera a que el DNS resuelva de verdad antes de arrancar (máx. 60s).
+# El '-' inicial hace que un timeout no aborte el arranque: rclone lo
+# reintenta igual y systemd reinicia si falla.
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until /usr/bin/getent hosts login.microsoftonline.com >/dev/null 2>&1; do sleep 2; done'
 ExecStart=/usr/bin/rclone mount onedrive: %h/OneDrive \
     --config=%h/.config/rclone/rclone.conf \
     --vfs-cache-mode full \
@@ -14,6 +22,8 @@ ExecStart=/usr/bin/rclone mount onedrive: %h/OneDrive \
     --vfs-cache-max-age 168h \
     --dir-cache-time 12h \
     --poll-interval 1m \
+    --timeout 5m \
+    --low-level-retries 20 \
     --umask 022 \
     --rc \
     --rc-addr 127.0.0.1:5572 \
@@ -25,8 +35,8 @@ ExecStop=/bin/fusermount -uz %h/OneDrive
 # cache VFS y la subida se reintenta al reanudar.
 TimeoutStopSec=15
 SuccessExitStatus=0 143 SIGTERM SIGKILL
-Restart=on-failure
-RestartSec=10
+Restart=always
+RestartSec=5
 
 [Install]
 WantedBy=default.target
