@@ -1,0 +1,7 @@
+{
+  "uuid": "ai-usage@heracle.local",
+  "name": "AI Usage",
+  "description": "Cuánto llevas consumido de tus límites de Claude y ChatGPT, en la barra superior.",
+  "shell-version": ["48", "49", "50"],
+  "version": 1
+}

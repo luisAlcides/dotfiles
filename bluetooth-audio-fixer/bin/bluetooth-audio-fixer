@@ -1,0 +1,626 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Audio Bluetooth Fixer - Optimizador de Audio Bluetooth para PipeWire / WirePlumber
+Permite forzar y configurar los perfiles de audio de alta fidelidad (A2DP / SBC-XQ / LDAC / aptX)
+y evitar que el sistema cambie automáticamente a la baja calidad de manos libres (HSP/HFP).
+"""
+
+import sys
+import json
+import subprocess
+import threading
+import time
+import os
+
+# Configurar renderer OpenGL por compatibilidad con Wayland / NVIDIA / GTK4
+os.environ.setdefault("GSK_RENDERER", "gl")
+
+
+def check_cli_mode():
+    if len(sys.argv) > 1 and sys.argv[1] in ("--fix", "-f", "--optimize"):
+        optimize_all_cli()
+        sys.exit(0)
+    elif len(sys.argv) > 1 and sys.argv[1] in ("--help", "-h"):
+        print("Uso: bluetooth-audio-fixer [OPCIONES]")
+        print("  --fix, -f, --optimize  Optimiza todos los audífonos conectados a Alta Calidad (A2DP) sin abrir la interfaz")
+        print("  --help, -h             Muestra esta ayuda")
+        sys.exit(0)
+
+def optimize_all_cli():
+    devices = get_pipewire_bluetooth_devices()
+    set_autoswitch_setting(False)
+    if not devices:
+        subprocess.run(["notify-send", "-i", "audio-headphones", "Bluetooth Audio", "No se encontraron audífonos Bluetooth conectados."], check=False)
+        print("No hay dispositivos Bluetooth conectados.")
+        return
+
+    fixed = []
+    for dev in devices:
+        best_prof = find_best_a2dp_profile(dev.get("profiles", []))
+        if best_prof:
+            set_device_profile(dev["id"], best_prof["index"], best_prof.get("name", ""))
+            fixed.append(f"{dev['name']} ({best_prof['description']})")
+    
+    if fixed:
+        msg = "Optimizado a Alta Calidad:\n" + "\n".join(fixed)
+        subprocess.run(["notify-send", "-i", "audio-headphones", "Bluetooth Audio HD", msg], check=False)
+        print(msg)
+
+def get_pipewire_bluetooth_devices():
+    try:
+        out = subprocess.check_output(["pw-dump"], text=True, stderr=subprocess.DEVNULL)
+        data = json.loads(out)
+    except Exception as e:
+        print("Error al ejecutar pw-dump:", e)
+        return []
+
+    devices = []
+    for item in data:
+        if item.get("type") == "PipeWire:Interface:Device":
+            props = item.get("info", {}).get("props", {})
+            if props.get("device.api") == "bluez5":
+                dev_id = item.get("id")
+                name = props.get("device.description") or props.get("device.alias") or "Audífonos Bluetooth"
+                address = props.get("api.bluez5.address") or props.get("device.string") or ""
+                params = item.get("info", {}).get("params", {})
+                
+                enum_profiles = params.get("EnumProfile", [])
+                current_profile_list = params.get("Profile", [])
+                curr_profile = current_profile_list[0] if current_profile_list else {}
+                
+                props_params = params.get("Props", [])
+                active_codec = props_params[0].get("bluetoothAudioCodec") if props_params else None
+
+                # Obtener batería si está disponible
+                battery = get_battery_info(address)
+
+                devices.append({
+                    "id": dev_id,
+                    "name": name,
+                    "address": address,
+                    "current_profile": curr_profile,
+                    "active_codec": active_codec,
+                    "profiles": enum_profiles,
+                    "battery": battery
+                })
+    return devices
+
+def get_battery_info(address):
+    if not address:
+        return None
+    try:
+        out = subprocess.check_output(["bluetoothctl", "info", address], text=True, stderr=subprocess.DEVNULL)
+        for line in out.splitlines():
+            if "Battery Percentage:" in line:
+                val = line.split("Battery Percentage:")[1].strip()
+                # e.g. "0x64 (100)" -> "100%"
+                if "(" in val and ")" in val:
+                    pct = val.split("(")[1].split(")")[0].strip()
+                    return f"{pct}%"
+                return val
+    except Exception:
+        pass
+    return None
+
+def find_best_a2dp_profile(profiles):
+    # Prioridad: LDAC, aptX-HD, aptX, SBC-XQ, AAC, SBC general, cualquier a2dp
+    priority_order = [
+        "a2dp-sink-ldac",
+        "a2dp-sink-aptx_hd",
+        "a2dp-sink-aptx",
+        "a2dp-sink-sbc_xq",
+        "a2dp-sink-aac",
+        "a2dp-sink"
+    ]
+    
+    # Mapeo por nombre exacto
+    prof_by_name = {p.get("name"): p for p in profiles if p.get("available") in ("yes", "unknown", None)}
+    for p_name in priority_order:
+        if p_name in prof_by_name:
+            return prof_by_name[p_name]
+
+    # Búsqueda por coincidencia parcial a2dp
+    for p in profiles:
+        name = p.get("name", "").lower()
+        if "a2dp" in name and "sink" in name and p.get("available") != "no":
+            return p
+    return None
+
+def set_device_profile(device_id, profile_index, profile_name=""):
+    try:
+        subprocess.run(["wpctl", "set-profile", str(device_id), str(profile_index)], check=True, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        print(f"Error al cambiar perfil en dispositivo {device_id}: {e}")
+
+    # En PipeWire / WirePlumber, forzar también el códec vía parámetros SPA Props
+    codec_map = {
+        "ldac": "ldac",
+        "aptx_hd": "aptx_hd",
+        "aptx": "aptx",
+        "sbc_xq": "sbc_xq",
+        "aac": "aac",
+        "sbc": "sbc",
+    }
+    if profile_name:
+        p_lower = profile_name.lower()
+        for key, val in codec_map.items():
+            if key in p_lower:
+                try:
+                    subprocess.run(["pw-cli", "s", str(device_id), "Props", f'{{ bluetoothAudioCodec: "{val}" }}'],
+                                   check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
+                break
+    return True
+
+def get_autoswitch_setting():
+    try:
+        out = subprocess.check_output(["wpctl", "settings"], text=True, stderr=subprocess.DEVNULL)
+        for block in out.split("- Id:"):
+            if "bluetooth.autoswitch-to-headset-profile" in block:
+                for line in block.splitlines():
+                    if line.strip().startswith("Value:"):
+                        val = line.split("Value:")[1].strip().lower()
+                        return val == "true"
+    except Exception:
+        pass
+    return False
+
+def set_autoswitch_setting(enable_autoswitch):
+    val_str = "true" if enable_autoswitch else "false"
+    try:
+        subprocess.run(["wpctl", "settings", "bluetooth.autoswitch-to-headset-profile", val_str], check=True, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        print("Error actualizando configuración wpctl:", e)
+
+    # Persistir en ~/.config/wireplumber/wireplumber.conf.d/50-bluetooth.conf
+    try:
+        conf_dir = os.path.expanduser("~/.config/wireplumber/wireplumber.conf.d")
+        os.makedirs(conf_dir, exist_ok=True)
+        conf_path = os.path.join(conf_dir, "50-bluetooth.conf")
+        with open(conf_path, "w", encoding="utf-8") as f:
+            f.write(f"wireplumber.settings = {{\n  bluetooth.autoswitch-to-headset-profile = {val_str}\n}}\n")
+    except Exception as e:
+        print("Error guardando archivo de configuración persistente:", e)
+
+def reconnect_bluetooth_device(address):
+    if not address:
+        return False
+    try:
+        subprocess.run(["bluetoothctl", "disconnect", address], check=False, stderr=subprocess.DEVNULL)
+        time.sleep(2)
+        subprocess.run(["bluetoothctl", "connect", address], check=False, stderr=subprocess.DEVNULL)
+        time.sleep(1)
+        return True
+    except Exception as e:
+        print(f"Error reconectando {address}: {e}")
+        return False
+
+def test_stereo_sound():
+    try:
+        # speaker-test con 2 canales en estéreo durante 2 segundos
+        subprocess.run(["speaker-test", "-t", "wav", "-c", "2", "-l", "1"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+
+check_cli_mode()
+
+import gi
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+from gi.repository import Gtk, Adw, GLib, Gio
+
+
+class BluetoothAudioFixerApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="com.github.heracle.bluetoothaudiofixer",
+                         flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def do_activate(self):
+        win = self.props.active_window
+        if not win:
+            win = MainWindow(application=self)
+        win.present()
+
+
+class MainWindow(Adw.ApplicationWindow):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.set_title("Configurador de Audio Bluetooth")
+        self.set_default_size(600, 720)
+        self.set_icon_name("audio-headphones")
+
+        self.devices = []
+        self.selected_device = None
+        self.updating_ui = False
+
+        self.build_ui()
+        self.refresh_devices()
+
+    def build_ui(self):
+        # Layout principal
+        self.main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.set_content(self.main_box)
+
+        # HeaderBar
+        self.header = Adw.HeaderBar()
+        self.main_box.append(self.header)
+
+        # Botón de refresco en HeaderBar
+        refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Actualizar dispositivos")
+        refresh_btn.connect("clicked", lambda b: self.refresh_devices())
+        self.header.pack_start(refresh_btn)
+
+        # Toast Overlay para mensajes interactivos
+        self.toast_overlay = Adw.ToastOverlay()
+        self.main_box.append(self.toast_overlay)
+
+        # Scrolled Window
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_vexpand(True)
+        scrolled.set_hexpand(True)
+        self.toast_overlay.set_child(scrolled)
+
+        # Clamp para diseño centrado moderno GNOME
+        clamp = Adw.Clamp()
+        clamp.set_maximum_size(700)
+        clamp.set_margin_top(18)
+        clamp.set_margin_bottom(24)
+        clamp.set_margin_start(16)
+        clamp.set_margin_end(16)
+        scrolled.set_child(clamp)
+
+        self.content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        clamp.set_child(self.content_box)
+
+        # Status Page para cuando no hay dispositivos
+        self.empty_status = Adw.StatusPage()
+        self.empty_status.set_icon_name("audio-headphones-symbolic")
+        self.empty_status.set_title("Sin audífonos Bluetooth conectados")
+        self.empty_status.set_description("Conecta tus audífonos o altavoces Bluetooth para configurarlos en alta fidelidad.")
+        empty_refresh_btn = Gtk.Button(label="Buscar dispositivos", halign=Gtk.Align.CENTER)
+        empty_refresh_btn.add_css_class("pill")
+        empty_refresh_btn.add_css_class("suggested-action")
+        empty_refresh_btn.connect("clicked", lambda b: self.refresh_devices())
+        self.empty_status.set_child(empty_refresh_btn)
+
+        # Contenedor para vista con dispositivos
+        self.device_view_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+
+        # Grupo: Dispositivo y Estado
+        self.group_device = Adw.PreferencesGroup()
+        self.group_device.set_title("Dispositivo Bluetooth")
+        self.device_view_box.append(self.group_device)
+
+        # Selector de dispositivo (si hay múltiples)
+        self.device_combo_row = Adw.ComboRow()
+        self.device_combo_row.set_title("Seleccionar dispositivo")
+        self.device_combo_row.connect("notify::selected-item", self.on_device_selected_changed)
+        self.group_device.add(self.device_combo_row)
+
+        # Fila de Estado del Modo Actual
+        self.status_row = Adw.ActionRow()
+        self.status_row.set_title("Calidad de Sonido")
+        self.status_row.set_subtitle("Detectando...")
+        self.status_badge = Gtk.Label()
+        self.status_badge.set_valign(Gtk.Align.CENTER)
+        self.status_row.add_suffix(self.status_badge)
+        self.group_device.add(self.status_row)
+
+        # Grupo: Acción Rápida (Optimizar)
+        self.group_quick = Adw.PreferencesGroup()
+        self.group_quick.set_title("Optimización Rápida")
+        self.device_view_box.append(self.group_quick)
+
+        quick_row = Adw.ActionRow()
+        quick_row.set_title("Forzar Modo Alta Calidad (HD / A2DP)")
+        quick_row.set_subtitle("Cambia automáticamente al mejor códec estéreo (SBC-XQ, LDAC o aptX) con el máximo ancho de banda.")
+        
+        self.optimize_btn = Gtk.Button(label="⚡ Optimizar Audio")
+        self.optimize_btn.set_valign(Gtk.Align.CENTER)
+        self.optimize_btn.add_css_class("suggested-action")
+        self.optimize_btn.add_css_class("pill")
+        self.optimize_btn.connect("clicked", self.on_optimize_clicked)
+        quick_row.add_suffix(self.optimize_btn)
+        self.group_quick.add(quick_row)
+
+        # Grupo: Perfil Manual
+        self.group_profiles = Adw.PreferencesGroup()
+        self.group_profiles.set_title("Perfil de Códec Manual")
+        self.device_view_box.append(self.group_profiles)
+
+        self.profile_combo_row = Adw.ComboRow()
+        self.profile_combo_row.set_title("Perfil activo")
+        self.profile_combo_row.set_subtitle("Selecciona el perfil de audio deseado para este dispositivo")
+        self.profile_combo_row.connect("notify::selected-item", self.on_profile_selected_changed)
+        self.group_profiles.add(self.profile_combo_row)
+
+        # Grupo: Ajustes de Comportamiento
+        self.group_settings = Adw.PreferencesGroup()
+        self.group_settings.set_title("Protección del Sistema (PipeWire / WirePlumber)")
+        self.device_view_box.append(self.group_settings)
+
+        self.autoswitch_row = Adw.SwitchRow()
+        self.autoswitch_row.set_title("Bloquear cambio automático a Manos Libres")
+        self.autoswitch_row.set_subtitle("Impide que Linux degrade la calidad a mono cuando una aplicación intenta usar el micrófono.")
+        self.autoswitch_row.connect("notify::active", self.on_autoswitch_toggled)
+        self.group_settings.add(self.autoswitch_row)
+
+        # Grupo: Herramientas y Diagnóstico
+        self.group_tools = Adw.PreferencesGroup()
+        self.group_tools.set_title("Herramientas de Diagnóstico")
+        self.device_view_box.append(self.group_tools)
+
+        # Botón de Reconexión
+        reconnect_row = Adw.ActionRow()
+        reconnect_row.set_title("Reconectar Bluetooth")
+        reconnect_row.set_subtitle("Útil si los audífonos no responden o se quedan atascados.")
+        self.reconnect_btn = Gtk.Button(label="🔄 Reconectar")
+        self.reconnect_btn.set_valign(Gtk.Align.CENTER)
+        self.reconnect_btn.connect("clicked", self.on_reconnect_clicked)
+        reconnect_row.add_suffix(self.reconnect_btn)
+        self.group_tools.add(reconnect_row)
+
+        # Botón de Prueba de Sonido
+        test_sound_row = Adw.ActionRow()
+        test_sound_row.set_title("Probar Canales Estéreo")
+        test_sound_row.set_subtitle("Reproduce un tono en el canal Izquierdo (Front-Left) y Derecho (Front-Right).")
+        self.test_sound_btn = Gtk.Button(label="🔊 Probar Audio")
+        self.test_sound_btn.set_valign(Gtk.Align.CENTER)
+        self.test_sound_btn.connect("clicked", self.on_test_sound_clicked)
+        test_sound_row.add_suffix(self.test_sound_btn)
+        self.group_tools.add(test_sound_row)
+
+    def show_toast(self, message):
+        toast = Adw.Toast(title=message)
+        toast.set_timeout(3)
+        self.toast_overlay.add_toast(toast)
+
+    def refresh_devices(self):
+        self.updating_ui = True
+        self.devices = get_pipewire_bluetooth_devices()
+
+        # Limpiar contenedor principal
+        while self.content_box.get_first_child():
+            self.content_box.remove(self.content_box.get_first_child())
+
+        if not self.devices:
+            self.content_box.append(self.empty_status)
+            self.updating_ui = False
+            return
+
+        self.content_box.append(self.device_view_box)
+
+        # Cargar lista de dispositivos en el selector
+        device_names = [Gtk.StringObject.new(f"{d['name']} ({d['battery']})" if d.get('battery') else d['name']) for d in self.devices]
+        device_model = Gio.ListStore.new(Gtk.StringObject)
+        for item in device_names:
+            device_model.append(item)
+        self.device_combo_row.set_model(device_model)
+        self.device_combo_row.set_selected(0)
+
+        # Actualizar switch de autoswitch
+        is_autoswitch_active = get_autoswitch_setting()
+        # En la UI: "Bloquear cambio..." -> True significa autoswitch está desactivado (false en wireplumber)
+        self.autoswitch_row.set_active(not is_autoswitch_active)
+
+        self.update_current_device_view(self.devices[0])
+        self.updating_ui = False
+
+    def on_device_selected_changed(self, combo, param):
+        if self.updating_ui:
+            return
+        idx = combo.get_selected()
+        if 0 <= idx < len(self.devices):
+            self.update_current_device_view(self.devices[idx])
+
+    def update_current_device_view(self, device):
+        self.updating_ui = True
+        self.selected_device = device
+
+        curr_p = device.get("current_profile", {})
+        p_name = curr_p.get("name", "")
+        p_desc = curr_p.get("description", p_name)
+        active_codec = (device.get("active_codec") or "").lower()
+
+        is_a2dp = "a2dp" in p_name.lower()
+        if is_a2dp:
+            if active_codec == "sbc_xq":
+                codec_title = "Alta Fidelidad Estéreo (SBC-XQ HD)"
+            elif active_codec == "ldac":
+                codec_title = "Alta Fidelidad Estéreo (LDAC Hi-Res)"
+            elif "aptx" in active_codec:
+                codec_title = f"Alta Fidelidad Estéreo ({active_codec.upper()})"
+            elif active_codec == "aac":
+                codec_title = "Alta Fidelidad Estéreo (AAC HD)"
+            else:
+                codec_title = f"Alta Fidelidad Estéreo ({p_desc})"
+            self.status_row.set_subtitle(codec_title)
+            self.status_badge.set_markup("<span foreground='#33d17a' weight='bold'>● Modo HD Activo</span>")
+        elif "headset" in p_name.lower() or "hfp" in p_name.lower() or "cvsd" in p_name.lower():
+            self.status_row.set_subtitle(f"Modo Manos Libres / Mono ({p_desc})")
+            self.status_badge.set_markup("<span foreground='#f5c211' weight='bold'>⚠️ Baja Calidad (Mono)</span>")
+        elif p_name == "off":
+            self.status_row.set_subtitle("Dispositivo Desactivado")
+            self.status_badge.set_markup("<span foreground='#e01b24' weight='bold'>● Desactivado</span>")
+        else:
+            self.status_row.set_subtitle(p_desc)
+            self.status_badge.set_markup(f"<span weight='bold'>● {p_name}</span>")
+
+        # Cargar perfiles disponibles
+        profiles = device.get("profiles", [])
+        profile_labels = []
+        selected_prof_idx = 0
+
+        for i, p in enumerate(profiles):
+            name = p.get("name", "")
+            desc = p.get("description", name)
+            
+            # Formato amigable
+            if "sbc_xq" in name:
+                label = f"🎧 Alta Calidad - SBC-XQ (Recomendado)"
+            elif "ldac" in name:
+                label = f"🎧 Alta Fidelidad - LDAC Hi-Res"
+            elif "aptx_hd" in name:
+                label = f"🎧 Alta Fidelidad - aptX HD"
+            elif "aptx" in name:
+                label = f"🎧 Alta Calidad - aptX"
+            elif "aac" in name:
+                label = f"🎧 Alta Calidad - AAC"
+            elif "a2dp" in name:
+                label = f"🎧 Alta Calidad - SBC Estándar"
+            elif "headset-head-unit" in name and "cvsd" not in name:
+                label = f"📞 Manos Libres con Micrófono (mSBC)"
+            elif "cvsd" in name:
+                label = f"📞 Manos Libres con Micrófono (CVSD)"
+            elif name == "off":
+                label = "❌ Apagado / Desactivado"
+            else:
+                label = f"{desc}"
+
+            profile_labels.append(Gtk.StringObject.new(label))
+            if p.get("index") == curr_p.get("index"):
+                selected_prof_idx = i
+
+        # Si el códec activo específico coincide con un perfil, priorizar su índice visual
+        if active_codec:
+            for i, p in enumerate(profiles):
+                if active_codec in p.get("name", "").lower():
+                    selected_prof_idx = i
+                    break
+
+        prof_model = Gio.ListStore.new(Gtk.StringObject)
+        for p_item in profile_labels:
+            prof_model.append(p_item)
+
+        self.profile_combo_row.set_model(prof_model)
+        self.profile_combo_row.set_selected(selected_prof_idx)
+
+        # Si solo hay perfil mono/manos libres y no A2DP, advertir en el subtítulo
+        if not is_a2dp and not find_best_a2dp_profile(profiles):
+            self.status_row.set_subtitle("Modo Manos Libres (A2DP bloqueado. Si está conectado a tu celular, desconéctalo de él)")
+
+        self.updating_ui = False
+
+    def on_optimize_clicked(self, btn):
+        if not self.selected_device:
+            return
+
+        best_profile = find_best_a2dp_profile(self.selected_device.get("profiles", []))
+        if not best_profile:
+            # Si no hay perfil A2DP (bloqueado en HSP/HFP), intentar reconexión para liberar el canal A2DP
+            btn.set_sensitive(False)
+            self.optimize_btn.set_label("Reconectando A2DP...")
+            self.show_toast("Canal A2DP bloqueado. Intentando reconectar dispositivo...")
+
+            addr = self.selected_device.get("address")
+
+            def recovery_worker():
+                if addr:
+                    reconnect_bluetooth_device(addr)
+                    time.sleep(1.5)
+                GLib.idle_add(recovery_finish)
+
+            def recovery_finish():
+                self.refresh_devices()
+                btn.set_sensitive(True)
+                self.optimize_btn.set_label("⚡ Optimizar Audio")
+                dev = next((d for d in self.devices if d.get("address") == addr), None)
+                if dev:
+                    new_best = find_best_a2dp_profile(dev.get("profiles", []))
+                    if new_best:
+                        set_device_profile(dev["id"], new_best["index"], new_best.get("name", ""))
+                        self.refresh_devices()
+                        self.show_toast(f"¡Audio optimizado a {new_best.get('description', 'Alta Calidad')}!")
+                        return
+                self.show_toast("⚠️ Si los audífonos están conectados a tu teléfono, desconéctalos para liberar A2DP.")
+
+            threading.Thread(target=recovery_worker, daemon=True).start()
+            return
+
+        btn.set_sensitive(False)
+        self.optimize_btn.set_label("Optimizando...")
+
+        def worker():
+            set_device_profile(self.selected_device["id"], best_profile["index"], best_profile.get("name", ""))
+            time.sleep(0.5)
+            GLib.idle_add(finish)
+
+        def finish():
+            self.refresh_devices()
+            btn.set_sensitive(True)
+            self.optimize_btn.set_label("⚡ Optimizar Audio")
+            self.show_toast(f"¡Audio optimizado a {best_profile.get('description', 'Alta Calidad')}!")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_profile_selected_changed(self, combo, param):
+        if self.updating_ui or not self.selected_device:
+            return
+        idx = combo.get_selected()
+        profiles = self.selected_device.get("profiles", [])
+        if 0 <= idx < len(profiles):
+            target_profile = profiles[idx]
+            curr_profile = self.selected_device.get("current_profile", {})
+            if target_profile.get("index") != curr_profile.get("index"):
+                set_device_profile(self.selected_device["id"], target_profile["index"], target_profile.get("name", ""))
+                self.show_toast(f"Perfil cambiado a: {target_profile.get('description', '')}")
+                GLib.timeout_add(400, self.refresh_devices)
+
+    def on_autoswitch_toggled(self, switch_row, param):
+        if self.updating_ui:
+            return
+        # Si la opción de bloqueo está ACTIVA, autoswitch en wireplumber debe ser FALSE
+        block_autoswitch = switch_row.get_active()
+        set_autoswitch_setting(not block_autoswitch)
+        if block_autoswitch:
+            self.show_toast("Protección activada: No se degradará el audio automáticamente.")
+        else:
+            self.show_toast("Protección desactivada: El sistema podrá cambiar a manos libres.")
+
+    def on_reconnect_clicked(self, btn):
+        if not self.selected_device or not self.selected_device.get("address"):
+            self.show_toast("No hay dirección de dispositivo disponible.")
+            return
+
+        addr = self.selected_device["address"]
+        btn.set_sensitive(False)
+        btn.set_label("Reconectando...")
+
+        def worker():
+            reconnect_bluetooth_device(addr)
+            time.sleep(1)
+            GLib.idle_add(finish)
+
+        def finish():
+            self.refresh_devices()
+            btn.set_sensitive(True)
+            btn.set_label("🔄 Reconectar")
+            self.show_toast(f"Dispositivo reconectado.")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_test_sound_clicked(self, btn):
+        btn.set_sensitive(False)
+        btn.set_label("Reproduciendo...")
+        self.show_toast("Probando canales Izquierdo y Derecho...")
+
+        def worker():
+            test_stereo_sound()
+            GLib.idle_add(finish)
+
+        def finish():
+            btn.set_sensitive(True)
+            btn.set_label("🔊 Probar Audio")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+
+def main():
+    app = BluetoothAudioFixerApp()
+    return app.run(sys.argv)
+
+if __name__ == "__main__":
+    sys.exit(main())

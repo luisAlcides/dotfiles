@@ -174,6 +174,9 @@ sudo ln -sf ~/.zshrc /root/.zshrc
 # Starship configuration
 info "Deploying Starship configuration..."
 cp "$SCRIPT_DIR/starship.toml" ~/.config/
+mkdir -p ~/.config/starship
+cp "$SCRIPT_DIR/starship/dir_rainbow.sh" ~/.config/starship/
+chmod +x ~/.config/starship/dir_rainbow.sh
 
 # Neovim (LazyVim) Configuration
 info "Setting up Neovim configuration..."
@@ -187,6 +190,14 @@ if [ -d "$SCRIPT_DIR/nvim" ]; then
     success "Neovim configuration copied successfully."
 else
     warn "Neovim configuration not found in dotfiles."
+fi
+
+# --------------------------------------------------
+# 📊 Extension AI Usage para GNOME Shell
+# --------------------------------------------------
+if command -v gnome-extensions >/dev/null 2>&1; then
+    info "Deploying AI Usage GNOME extension..."
+    "$SCRIPT_DIR/gnome-ai-usage/install.sh" || warn "AI Usage extension failed to install"
 fi
 
 # --------------------------------------------------

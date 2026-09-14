@@ -1,0 +1,52 @@
+/* Kanagawa: cálido, discreto y legible sobre el panel del sistema.
+ *
+ * Las tipografías van en `em`, relativas a la fuente del shell
+ * (org.gnome.desktop.interface font-name, ~11pt ≈ 14.7px por defecto). Así la
+ * extensión sigue a GNOME cuando subes text-scaling-factor o el tamaño de
+ * fuente, sin números fijos que se queden pequeños en 4K.
+ *
+ * Lo estructural (paddings, spacing, grosores) se queda en px: GNOME ya escala
+ * eso por el factor HiDPI del monitor, y en `em` se descuadraría respecto al
+ * resto del panel. */
+.ai-usage-panel { spacing: 14px; }
+.ai-usage-chip { spacing: 6px; }
+.ai-usage-sym { font-size: 1.2em; }
+.ai-usage-val { font-size: 1.1em; font-weight: bold; min-width: 2.4em; }
+.provider-claude { color: #dca383; }
+.provider-codex { color: #7fb4ca; }
+.lvl-ok { color: #98bb6c; }
+.lvl-warn { color: #e6c384; }
+.lvl-crit { color: #e46876; }
+.lvl-unknown { color: #a6a6b3; }
+
+.ai-usage-menu { width: 30em; padding: 8px; }
+.ai-usage-heading { spacing: 5px; padding: 8px 3px 12px; }
+.ai-usage-heading-title { color: #e7e3d5; font-size: 1.5em; font-weight: bold; }
+.ai-usage-subtitle { font-size: 0.95em; color: #a6a6b3; }
+.ai-usage-card-item { padding: 6px 12px; }
+.ai-usage-card {
+    spacing: 18px;
+    padding: 18px;
+    border-radius: 14px;
+    background-color: #24242e;
+    border: 1px solid #393943;
+    color: #e7e3d5;
+}
+.ai-usage-card-header { spacing: 11px; }
+.ai-usage-provider-icon { font-size: 1.75em; }
+.ai-usage-title { font-size: 1.2em; font-weight: bold; }
+.ai-usage-plan {
+    color: #c8c5d1;
+    font-size: 0.9em;
+    background-color: #363640;
+    border-radius: 8px;
+    padding: 5px 10px;
+}
+.ai-usage-windows { spacing: 18px; }
+.ai-usage-window { spacing: 7px; }
+.ai-usage-wlabel { color: #d0cddd; font-size: 1em; }
+.ai-usage-pct { font-size: 1.6em; font-weight: bold; }
+.ai-usage-progress { height: 8px; }
+.ai-usage-reset { color: #aaa7ba; font-size: 0.95em; }
+.ai-usage-foot { color: #aaa7ba; font-size: 0.95em; }
+.ai-usage-error { color: #e6b390; font-size: 0.95em; }

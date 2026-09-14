@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Configurador de Audio Bluetooth
+GenericName=Optimizador de Audio Bluetooth
+Comment=Configura y optimiza audífonos Bluetooth a máxima fidelidad de sonido (A2DP / SBC-XQ / LDAC / aptX)
+Exec=bluetooth-audio-fixer
+Icon=bluetooth-audio-fixer
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Settings;
+Keywords=bluetooth;audio;sound;headphones;audifonos;a2dp;pipewire;wireplumber;fix;calidad;hd;
+StartupNotify=true
+Actions=Optimize;
+
+[Desktop Action Optimize]
+Name=Optimizar Audio HD Ahora
+Exec=bluetooth-audio-fixer --fix
