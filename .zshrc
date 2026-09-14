@@ -69,6 +69,8 @@ own() {
 # ============ Carga de plugins ============
 source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null
 source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh 2>/dev/null
+[ -f "$HOME/.local/share/zsh/plugins/sudo/sudo.plugin.zsh" ] && source "$HOME/.local/share/zsh/plugins/sudo/sudo.plugin.zsh"
+[ -f "/usr/share/sudo-plugin/sudo.plugin.zsh" ] && source "/usr/share/sudo-plugin/sudo.plugin.zsh"
 
 # ============ Integraciones opcionales (solo si existen en esta máquina) ============
 [ -d "$HOME/anaconda3" ] && eval "$($HOME/anaconda3/bin/conda shell.zsh hook)" && conda deactivate

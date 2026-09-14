@@ -68,13 +68,20 @@ function resetDuration(seconds) {
     return `${days}d ${hours}h`;
 }
 
+function createVerticalBox(params = {}) {
+    try {
+        return new St.BoxLayout({vertical: true, ...params});
+    } catch {
+        return new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, ...params});
+    }
+}
+
 /** Tarjeta de un proveedor, con reinicio independiente para cada límite. */
 class ProviderBlock {
     constructor(title, symbol, provider) {
         this.item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         this.item.add_style_class_name('ai-usage-card-item');
-        const box = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
+        const box = createVerticalBox({
             style_class: 'ai-usage-card', x_expand: true,
         });
         const header = new St.BoxLayout({style_class: 'ai-usage-card-header', x_expand: true});
@@ -88,7 +95,7 @@ class ProviderBlock {
             y_align: Clutter.ActorAlign.CENTER});
         header.add_child(this._plan);
         box.add_child(header);
-        this._rows = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL,
+        this._rows = createVerticalBox({
             style_class: 'ai-usage-windows', x_expand: true});
         box.add_child(this._rows);
         this._foot = new St.Label({text: '', style_class: 'ai-usage-foot'});
@@ -113,7 +120,7 @@ class ProviderBlock {
         this._plan.text = state.plan ? String(state.plan) : 'Conectado';
         for (const w of state.windows) {
             const pct = clampPct(w.pct);
-            const row = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL,
+            const row = createVerticalBox({
                 style_class: 'ai-usage-window', x_expand: true});
             const heading = new St.BoxLayout({x_expand: true});
             heading.add_child(new St.Label({
@@ -161,7 +168,7 @@ class AiUsageIndicator extends PanelMenu.Button {
         // ── menú ──
         this.menu.box.add_style_class_name('ai-usage-menu');
         const heading = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-        const headingBox = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL,
+        const headingBox = createVerticalBox({
             style_class: 'ai-usage-heading'});
         headingBox.add_child(new St.Label({text: 'Tu consumo de IA', style_class: 'ai-usage-heading-title'}));
         headingBox.add_child(new St.Label({text: 'Límites de uso de tus asistentes', style_class: 'ai-usage-subtitle'}));
