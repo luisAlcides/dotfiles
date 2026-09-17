@@ -1,0 +1,7 @@
+# Entorno de Python: se recrea con ./instalar.sh
+.venv/
+
+# Resultados de pruebas
+optimizadas/
+__pycache__/
+*.pyc
