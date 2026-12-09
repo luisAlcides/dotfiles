@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Hook global (core.hooksPath): bloquea commits con datos sensibles.
+#   1. Archivos .env y llaves privadas
+#   2. URLs de base de datos con contraseña (postgres://usuario:clave@host)
+#   3. Secretos que detecta gitleaks (tokens, claves de API, etc.)
+# Saltarlo (solo si estás seguro):  git commit --no-verify
+set -uo pipefail
+
+R=$'\e[1;31m'; A=$'\e[33m'; N=$'\e[0m'
+fallo=0
+
+# 1. Archivos que nunca deberían versionarse
+while IFS= read -r f; do
+  base=${f##*/}
+  case "$base" in
+    *.example|*.sample|*.template|*.dist) continue ;;
+    .env|.env.*|*.env|id_rsa|id_ed25519|id_ecdsa|id_dsa|*.pem|*.key|*.p12|*.pfx|credentials.json|.pgpass|rclone.conf)
+      echo "${R}✗ Archivo sensible preparado para commit:${N} $f"; fallo=1 ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+# 2. URLs con usuario y contraseña en las líneas añadidas
+urls=$(git diff --cached -U0 --diff-filter=ACMR \
+  | grep -E '^\+[^+]' \
+  | grep -oE '[a-zA-Z][a-zA-Z0-9+.-]*://[^:/@[:space:]"'\'']+:[^@[:space:]"'\'']+@[^[:space:]"'\'']+' \
+  | grep -vE '://[^:]+:(\*+|x+|password|contrase(ñ|n)a|clave|pass|secret|changeme|<[^>]*>|\$\{?[A-Za-z_]+\}?)@' || true)
+if [ -n "$urls" ]; then
+  echo "${R}✗ URL con contraseña en el commit:${N}"
+  echo "$urls" | sed -E 's#(://[^:/@]+):[^@]*@#\1:****@#; s/^/    /'
+  fallo=1
+fi
+
+# 3. gitleaks
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner --log-level warn; then
+    echo "${R}✗ gitleaks encontró posibles secretos (arriba).${N}"
+    fallo=1
+  fi
+else
+  echo "${A}! gitleaks no está instalado: solo se revisaron archivos y URLs.${N}"
+fi
+
+if [ $fallo -ne 0 ]; then
+  echo
+  echo "${R}Commit bloqueado.${N} Quita esos archivos/líneas (git restore --staged <archivo>),"
+  echo "añádelos a .gitignore, o si es un falso positivo: git commit --no-verify"
+  exit 1
+fi
+
+# Si el repo tiene su propio pre-commit, también se ejecuta
+local_hook="$(git rev-parse --git-dir)/hooks/pre-commit"
+[ -x "$local_hook" ] && exec "$local_hook" "$@"
+exit 0

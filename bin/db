@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""db — ver y cambiar a qué base de datos apunta cada proyecto de ~/work.
+
+Dentro de un proyecto (o cualquier subcarpeta) actúa sobre ese proyecto:
+  db status                    estado del proyecto actual
+  db change                    alterna local <-> server en el proyecto actual
+  db change local|server       cambia el proyecto actual a ese destino
+
+Fuera de un proyecto, o para otros:
+  db status                    tabla con todos los proyectos (fuera de un proyecto)
+  db status all                tabla con todos, estés donde estés
+  db status <proyecto>         solo ese proyecto
+  db change <proyecto> [local|server]
+  db change all local|server   cambia todos los que tengan esa opción
+  db url [carpeta]             (interno) imprime destino y URL activa de esa carpeta
+
+Dentro de la carpeta de un proyecto puedes usar "." como nombre.
+Cada .env debe tener el bloque:
+    #server
+    #DATABASE_URL=...
+    #local
+    DATABASE_URL=...
+Antes de cambiar se guarda una copia en ~/.local/share/db-env-backups/<proyecto>/.
+"""
+import os, re, shutil, sys, time
+from pathlib import Path
+
+WORK = Path.home() / "work"
+BACKUPS = Path.home() / ".local/share/db-env-backups"
+URL_RE = re.compile(r"^(\s*)(#\s*)?(DATABASE_URL\s*=\s*)(.+?)\s*$")
+MARK_RE = re.compile(r"^\s*#\s*(server|local)\s*$", re.I)
+
+V, A, R, G, B, N = "\033[32m", "\033[33m", "\033[31m", "\033[90m", "\033[1m", "\033[0m"
+if not sys.stdout.isatty():
+    V = A = R = G = B = N = ""
+
+
+def mask(url):
+    url = url.strip().strip("'\"")
+    return re.sub(r"(://[^:/@]+):[^@]*@", r"\1:****@", url)
+
+
+def parse(env):
+    """Devuelve {'local': (idx, activo, url), 'server': ...} según las marcas #local/#server."""
+    lines = env.read_text().splitlines()
+    found, kind = {}, None
+    for i, ln in enumerate(lines):
+        m = MARK_RE.match(ln)
+        if m:
+            kind = m.group(1).lower()
+            continue
+        u = URL_RE.match(ln)
+        if u and kind:
+            found[kind] = (i, u.group(2) is None, u.group(4))
+            kind = None
+    return lines, found
+
+
+def proyectos():
+    out = []
+    for env in sorted(WORK.glob("*/.env"), key=lambda p: p.parent.name.lower()):
+        _, found = parse(env)
+        if found:
+            out.append(env.parent)
+    return out
+
+
+def actual():
+    """Proyecto de ~/work que contiene la carpeta actual, o None."""
+    p = Path.cwd().resolve()
+    while p != p.parent:
+        if p.parent == WORK and (p / ".env").exists() and parse(p / ".env")[1]:
+            return p
+        p = p.parent
+    return None
+
+
+def resolver(nombre):
+    if nombre in (".", ""):
+        p = Path.cwd()
+        while p != p.parent and not (p / ".env").exists():
+            p = p.parent
+        if (p / ".env").exists() and parse(p / ".env")[1]:
+            return p
+        sys.exit(f"{R}Esta carpeta no es un proyecto con local/server en su .env{N}")
+    for p in proyectos():
+        if p.name.lower() == nombre.lower():
+            return p
+    nombres = ", ".join(p.name for p in proyectos())
+    sys.exit(f"{R}No existe el proyecto «{nombre}».{N} Hay: {nombres}")
+
+
+def activo(found):
+    for k, (_, on, url) in found.items():
+        if on:
+            return k, url
+    return None, None
+
+
+def status(sel=None):
+    ps = [resolver(sel)] if sel else proyectos()
+    ancho = max(len(p.name) for p in ps)
+    print(f"{B}{'PROYECTO':<{ancho}}  {'BASE':<7} {'OPCIONES':<13} URL{N}")
+    for p in ps:
+        _, found = parse(p / ".env")
+        k, url = activo(found)
+        color = A if k == "server" else V
+        ops = "/".join(o for o in ("local", "server") if o in found)
+        print(f"{p.name:<{ancho}}  {color}{(k or 'ninguna').upper():<7}{N} {G}{ops:<13}{N} {mask(url) if url else ''}")
+
+
+def change(nombre, destino=None):
+    ps = proyectos() if nombre == "all" else [resolver(nombre)]
+    for p in ps:
+        env = p / ".env"
+        lines, found = parse(env)
+        actual, _ = activo(found)
+        dest = destino or ("local" if actual == "server" else "server")
+        if dest not in found:
+            msg = f"{p.name}: no tiene URL «{dest}» en su .env, se queda en {actual}"
+            print(f"{G}{msg}{N}" if nombre == "all" else f"{R}{msg}{N}")
+            continue
+        if dest == actual:
+            print(f"{p.name}: ya estaba en {dest.upper()}")
+            continue
+        (BACKUPS / p.name).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(env, BACKUPS / p.name / f".env.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+        for k, (i, _, _) in found.items():
+            m = URL_RE.match(lines[i])
+            lines[i] = m.group(1) + ("" if k == dest else "#") + m.group(3) + m.group(4)
+        env.write_text("\n".join(lines) + "\n")
+        color = A if dest == "server" else V
+        print(f"{p.name}: {actual.upper() if actual else '—'} → {color}{dest.upper()}{N}  {mask(found[dest][2])}")
+
+
+def url(carpeta="."):
+    p = Path(carpeta).resolve()
+    while p != p.parent and not (p / ".env").exists():
+        p = p.parent
+    if os.environ.get("DATABASE_URL"):
+        u = os.environ["DATABASE_URL"]
+        k = "local" if re.search(r"@(localhost|127\.0\.0\.1)[:/]", u) else "server"
+        print(f"{k}\t{mask(u)}\t(variable de entorno DATABASE_URL)")
+        return
+    if not (p / ".env").exists():
+        print("sqlite\tsqlite (sin .env)\t")
+        return
+    _, found = parse(p / ".env")
+    k, u = activo(found)
+    if not k:
+        for ln in (p / ".env").read_text().splitlines():
+            m = URL_RE.match(ln)
+            if m and m.group(2) is None:
+                u = m.group(4)
+                k = "local" if re.search(r"@(localhost|127\.0\.0\.1)[:/]", u) else "server"
+                break
+    print(f"{k or 'sqlite'}\t{mask(u) if u else 'sqlite (sin DATABASE_URL)'}\t{p.name}")
+
+
+def main(a):
+    aqui = actual()
+    if a and a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+    elif not a or a[0] == "status":
+        sel = a[1] if len(a) > 1 else None
+        if sel == "all":
+            status(None)
+        elif sel:
+            status(sel)
+        elif aqui:
+            status(aqui.name)
+            print(f"{G}(db status all para ver todos){N}")
+        else:
+            status(None)
+    elif a[0] == "change":
+        args = a[1:]
+        if not args or args[0] in ("local", "server"):
+            if not aqui:
+                sys.exit(f"{R}No estás dentro de un proyecto de ~/work.{N} Usa: db change <proyecto> [local|server]")
+            nombre, destino = aqui.name, (args[0] if args else None)
+        else:
+            nombre, destino = args[0], (args[1] if len(args) > 1 else None)
+        if destino and destino not in ("local", "server"):
+            sys.exit(f"{R}Usa «local» o «server»{N}")
+        if nombre == "all" and not destino:
+            sys.exit(f"{R}Con «all» indica el destino: db change all local|server{N}")
+        change(nombre, destino)
+        print()
+        status(None if nombre == "all" else nombre)
+    elif a[0] == "url":
+        url(a[1] if len(a) > 1 else ".")
+    else:
+        sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

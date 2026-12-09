@@ -65,6 +65,7 @@ own() {
 # ============ Funciones portadas de PowerShell (ver ~/.config/zsh/) ============
 [ -f "$HOME/.config/zsh/functions.zsh" ] && source "$HOME/.config/zsh/functions.zsh"
 [ -f "$HOME/.config/zsh/rfotos.zsh" ] && source "$HOME/.config/zsh/rfotos.zsh"
+[ -f "$HOME/.config/zsh/django.zsh" ] && source "$HOME/.config/zsh/django.zsh"
 
 # ============ Carga de plugins ============
 source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh 2>/dev/null
@@ -75,3 +76,9 @@ source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh 2>/dev/nul
 # ============ Integraciones opcionales (solo si existen en esta máquina) ============
 [ -d "$HOME/anaconda3" ] && eval "$($HOME/anaconda3/bin/conda shell.zsh hook)" && conda deactivate
 [ -f "$HOME/.railway/env" ] && source "$HOME/.railway/env"
+
+# ============ Añadido al restaurar en Ubuntu 26.04 ============
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"
+[ -f "$HOME/.atuin/bin/env" ] && source "$HOME/.atuin/bin/env"
+command -v atuin &>/dev/null && eval "$(atuin init zsh)"
