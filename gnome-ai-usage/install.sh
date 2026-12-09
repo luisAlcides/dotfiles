@@ -16,15 +16,14 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 cp -r "$SRC"/. "$DEST"/
 
-echo "==> Habilitando $UUID"
+echo "==> Aplicando y habilitando $UUID"
+gnome-extensions disable "$UUID" 2>/dev/null || true
 gnome-extensions enable "$UUID" 2>/dev/null || \
     echo "    (aún no la ve GNOME: se habilitará tras reiniciar la sesión)"
 
 if [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
     echo
-    echo "Estás en Wayland, así que GNOME Shell no puede recargarse en caliente."
-    echo "Cierra sesión y vuelve a entrar, y después:"
-    echo "    gnome-extensions enable $UUID"
+    echo "Estilos y estado recargados. Si cambiaste código JS base en Wayland, cierra sesión y vuelve a entrar para recargar el módulo ESM en memoria."
 else
     echo
     echo "Reinicia GNOME Shell con Alt+F2, escribe 'r' y pulsa Enter."

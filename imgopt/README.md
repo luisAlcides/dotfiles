@@ -19,8 +19,12 @@ Para quitarla: `./desinstalar.sh` (no borra esta carpeta ni ninguna imagen).
 
 ## Interfaz grafica
 
-Abrila desde el dock. Podes arrastrar fotos o carpetas a la ventana, o usar
-"Abrir con..." desde el explorador de archivos.
+Abrila desde el dock. Podes arrastrar fotos o carpetas a la ventana (varias
+a la vez), o usar "Abrir con..." desde el explorador de archivos. El boton
+"Agregar carpetas" deja marcar varias con Ctrl o Shift + clic.
+
+- **Guarda todo como se lo pasaste**: cada carpeta conserva su nombre y sus
+  subcarpetas dentro del destino (ver "Como queda guardado").
 
 - Muestra cuantas imagenes hay y cuanto pesan antes de empezar.
 - Barra de progreso archivo por archivo, con boton de cancelar.
@@ -34,7 +38,28 @@ Abrila desde el dock. Podes arrastrar fotos o carpetas a la ventana, o usar
 optimizar-imagenes ~/Pictures/2026/09/05                   # -> ./optimizadas
 optimizar-imagenes ~/Pictures/2026/09/05 -o ~/comprimidas  # elegir destino
 optimizar-imagenes foto1.JPG foto2.HEIC -o salida/         # archivos sueltos
+optimizar-imagenes viaje/ boda/ -o salida/                 # varias carpetas
 ```
+
+## Como queda guardado
+
+El destino reproduce lo que le pasaste, subcarpetas incluidas:
+
+```
+viaje/dia1/a.jpg                 salida/viaje/dia1/a.jpg
+viaje/dia1/playa/b.png    ->     salida/viaje/dia1/playa/b.jpg
+boda/fiesta/e.jpg                salida/boda/fiesta/e.jpg
+suelta.heic                      salida/suelta.jpg
+```
+
+- Con **varias carpetas**, cada una queda con su nombre dentro del destino.
+- Con **una sola carpeta**, su contenido va directo al destino (no se repite
+  el nombre): `viaje/dia1/a.jpg -> viaje/optimizadas/dia1/a.jpg`.
+- Los **archivos sueltos** van a la raiz del destino.
+- Si dos carpetas se llaman igual, o dos imagenes terminarian con el mismo
+  nombre, la segunda recibe un `-2` (`boda-2/`, `foto-2.jpg`); nada se pisa.
+- En la ventana, el destino por defecto es `optimizadas` dentro de la carpeta
+  que contiene todo lo elegido (o dentro de la carpeta, si es una sola).
 
 ## Presets
 

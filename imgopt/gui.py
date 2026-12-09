@@ -122,8 +122,8 @@ class Ventana(Adw.ApplicationWindow):
             label="Agregar imagenes", icon_name="image-x-generic-symbolic"))
         b1.connect("clicked", self.al_elegir_archivos)
         b2 = Gtk.Button(child=Adw.ButtonContent(
-            label="Agregar carpeta", icon_name="folder-symbolic"))
-        b2.connect("clicked", self.al_elegir_carpeta)
+            label="Agregar carpetas", icon_name="folder-symbolic"))
+        b2.connect("clicked", self.al_elegir_carpetas)
         fila.append(b1)
         fila.append(b2)
         caja.append(fila)
@@ -202,16 +202,30 @@ class Ventana(Adw.ApplicationWindow):
 
     # ================= seleccion =================
     def agregar(self, rutas):
-        nuevas = 0
+        nuevas = repetidas = 0
         for r in rutas:
             p = Path(r)
             if not p.exists():
                 continue
-            if p.is_dir() or p.suffix.lower() in EXTENSIONES:
-                if str(p) not in self.entradas:
-                    self.entradas.append(str(p))
-                    nuevas += 1
-        if nuevas == 0 and rutas:
+            if not (p.is_dir() or p.suffix.lower() in EXTENSIONES):
+                continue
+            real = p.resolve()
+            carpetas = [Path(e).resolve() for e in self.entradas
+                        if Path(e).is_dir()]
+            # ya esta en la lista, o dentro de una carpeta que ya se eligio
+            if str(p) in self.entradas or any(
+                    real == c or c in real.parents for c in carpetas):
+                repetidas += 1
+                continue
+            if p.is_dir():
+                # la carpeta nueva absorbe lo suyo que ya estaba suelto
+                self.entradas = [e for e in self.entradas
+                                 if real not in Path(e).resolve().parents]
+            self.entradas.append(str(p))
+            nuevas += 1
+        if nuevas == 0 and repetidas:
+            self.avisar("Eso ya estaba en la lista")
+        elif nuevas == 0 and rutas:
             self.avisar("No se reconocio ninguna imagen en lo que soltaste")
         self.refrescar()
 
@@ -256,7 +270,13 @@ class Ventana(Adw.ApplicationWindow):
             detalle = "  ·  ".join(origenes)
             if len(self.entradas) > 2:
                 detalle += f"  ·  y {len(self.entradas) - 2} mas"
+            n_carpetas = sum(Path(e).is_dir() for e in self.entradas)
+            if n_carpetas and len(self.entradas) > 1:
+                detalle += "\ncada carpeta se guarda con su nombre y sus subcarpetas"
+            elif n_carpetas:
+                detalle += "\nse conservan sus subcarpetas"
             self.etq_detalle.set_label(detalle)
+        self.refrescar_destino()
         self.btn_ir.set_sensitive(bool(self.entradas))
         self.btn_limpiar.set_sensitive(bool(self.entradas))
 
@@ -288,16 +308,17 @@ class Ventana(Adw.ApplicationWindow):
             return
         self.agregar([lista.get_item(i).get_path() for i in range(lista.get_n_items())])
 
-    def al_elegir_carpeta(self, _b):
-        Gtk.FileDialog(title="Elegir carpeta con imagenes").select_folder(
-            self, None, self._recibir_carpeta)
+    def al_elegir_carpetas(self, _b):
+        # se pueden marcar varias a la vez (Ctrl o Shift + clic)
+        Gtk.FileDialog(title="Elegir carpetas con imagenes").select_multiple_folders(
+            self, None, self._recibir_carpetas)
 
-    def _recibir_carpeta(self, dialogo, res):
+    def _recibir_carpetas(self, dialogo, res):
         try:
-            carpeta = dialogo.select_folder_finish(res)
+            lista = dialogo.select_multiple_folders_finish(res)
         except GLib.Error:
             return
-        self.agregar([carpeta.get_path()])
+        self.agregar([lista.get_item(i).get_path() for i in range(lista.get_n_items())])
 
     def al_elegir_destino(self, _b):
         Gtk.FileDialog(title="Guardar las imagenes optimizadas en").select_folder(
@@ -309,7 +330,7 @@ class Ventana(Adw.ApplicationWindow):
         except GLib.Error:
             return
         self.salida = carpeta.get_path()
-        self.fila_destino.set_subtitle(self.ruta_corta(self.salida))
+        self.refrescar_destino()
 
     # ================= trabajo =================
     def calcular_salida(self):
@@ -317,8 +338,23 @@ class Ventana(Adw.ApplicationWindow):
             return self.salida
         # por defecto: una carpeta "optimizadas" al lado de lo que se eligio
         primera = Path(self.entradas[0])
-        padre = primera if primera.is_dir() else primera.parent
-        return str(padre / "optimizadas")
+        if len(self.entradas) == 1 and primera.is_dir():
+            return str(primera / "optimizadas")
+        # varias cosas: en la carpeta que las contiene a todas, para que
+        # queden optimizadas/<carpeta 1>, optimizadas/<carpeta 2>...
+        comun = Path(os.path.commonpath(
+            [str(Path(e).resolve().parent) for e in self.entradas]))
+        if not os.access(comun, os.W_OK):
+            comun = primera.resolve().parent  # p. ej. discos distintos
+        return str(comun / "optimizadas")
+
+    def refrescar_destino(self):
+        if self.salida:
+            self.fila_destino.set_subtitle(self.ruta_corta(self.salida))
+        elif self.entradas:
+            self.fila_destino.set_subtitle(self.ruta_corta(self.calcular_salida()))
+        else:
+            self.fila_destino.set_subtitle("junto a las originales, en «optimizadas»")
 
     def mezcla_con_originales(self, salida):
         """True si el destino cae dentro de una carpeta que contiene originales."""
@@ -365,7 +401,7 @@ class Ventana(Adw.ApplicationWindow):
             elegido = aparte if respuesta == "aparte" else salida
             if respuesta == "aparte":
                 self.salida = elegido
-                self.fila_destino.set_subtitle(self.ruta_corta(elegido))
+                self.refrescar_destino()
             self.arrancar(elegido)
 
         d.connect("response", responder)

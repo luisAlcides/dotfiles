@@ -162,6 +162,9 @@ info "Configuring Kitty terminal..."
 mkdir -p ~/.config/kitty
 if [ -d "$SCRIPT_DIR/kitty" ]; then
     cp -r "$SCRIPT_DIR/kitty/"* ~/.config/kitty/
+    # Comando para cambiar de tema: kitty-theme [nombre|next|list]
+    mkdir -p ~/.local/bin
+    install -m 755 "$SCRIPT_DIR/kitty/kitty-theme" ~/.local/bin/kitty-theme
 else
     warn "Kitty configuration not found in dotfiles."
 fi
@@ -169,6 +172,8 @@ fi
 # Zsh configuration
 info "Deploying Zsh configuration..."
 cp "$SCRIPT_DIR/.zshrc" ~/
+mkdir -p ~/.config/zsh
+cp "$SCRIPT_DIR/zsh/"*.zsh ~/.config/zsh/
 sudo ln -sf ~/.zshrc /root/.zshrc
 
 # Starship configuration
@@ -193,11 +198,15 @@ else
 fi
 
 # --------------------------------------------------
-# 📊 Extension AI Usage para GNOME Shell
+# 📊 Extensions para GNOME Shell
 # --------------------------------------------------
 if command -v gnome-extensions >/dev/null 2>&1; then
     info "Deploying AI Usage GNOME extension..."
     "$SCRIPT_DIR/gnome-ai-usage/install.sh" || warn "AI Usage extension failed to install"
+    info "Deploying Wi-Fi Hotspot GNOME extension..."
+    "$SCRIPT_DIR/gnome-wifi-hotspot/install.sh" || warn "Wi-Fi Hotspot extension failed to install"
+    info "Deploying Utilities Hub GNOME extension..."
+    "$SCRIPT_DIR/gnome-utilities-hub/install.sh" || warn "Utilities Hub extension failed to install"
 fi
 
 # --------------------------------------------------

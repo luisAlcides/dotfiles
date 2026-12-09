@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Transferir Fotos al PC • iPhone Wi-Fi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #141b2d;
+      --card-border: #222f4c;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-gradient: linear-gradient(135deg, #3b82f6, #6366f1);
+      --success: #10b981;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 20px 0 10px;
+    }
+
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+
+    .upload-zone {
+      border: 2px dashed #2a3b61;
+      border-radius: 12px;
+      padding: 30px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: rgba(20, 27, 45, 0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .upload-zone:active, .upload-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .upload-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(59, 130, 246, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #60a5fa;
+    }
+
+    .upload-title {
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .upload-hint {
+      color: var(--text-muted);
+      font-size: 13px;
+      max-width: 280px;
+      line-height: 1.4;
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    /* Selection summary */
+    .selection-info {
+      display: none;
+      margin-top: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 14px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .selection-info.active {
+      display: block;
+    }
+
+    .selection-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .selection-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Options */
+    .options-group {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .option-label {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .option-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #334155;
+      transition: .25s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .25s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Input text */
+    .album-input {
+      width: 100%;
+      background: #0d121f;
+      border: 1px solid #2a3754;
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: white;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .album-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Main CTA button */
+    .btn-submit {
+      width: 100%;
+      background: var(--accent-gradient);
+      border: none;
+      border-radius: 14px;
+      color: white;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+      transition: opacity 0.2s, transform 0.1s;
+      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.35);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-submit:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    /* Progress View */
+    .progress-section {
+      display: none;
+      margin-top: 20px;
+    }
+
+    .progress-section.active {
+      display: block;
+    }
+
+    .progress-bar-bg {
+      background: #1e293b;
+      border-radius: 10px;
+      height: 12px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-gradient);
+      transition: width 0.15s ease;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .current-file {
+      font-size: 12px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+
+    /* Success View */
+    .success-card {
+      display: none;
+      text-align: center;
+      padding: 30px 20px;
+    }
+
+    .success-card.active {
+      display: block;
+    }
+
+    .success-icon {
+      width: 64px;
+      height: 64px;
+      background: rgba(16, 185, 129, 0.15);
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #10b981;
+      margin-bottom: 16px;
+    }
+
+    .success-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .success-desc {
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 24px;
+    }
+
+    .btn-secondary {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: white;
+      padding: 14px 24px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="badge-status">
+        <span class="status-dot"></span>
+        <span id="host-name">Conectado a Linux</span>
+      </div>
+      <h1>Transferir Fotos al PC</h1>
+      <p class="subtitle">Envía fotos y vídeos por Wi-Fi de alta velocidad</p>
+    </header>
+
+    <div class="card" id="main-card">
+      <!-- File Selector Dropzone -->
+      <label class="upload-zone" id="drop-zone" for="file-input">
+        <div class="upload-icon">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </div>
+        <div class="upload-title">Toca para elegir fotos</div>
+        <div class="upload-hint">Puedes seleccionar múltiples fotos y vídeos de tu Fototeca</div>
+      </label>
+      <input type="file" id="file-input" class="file-input" multiple accept="image/*,video/*">
+
+      <!-- Selection Info -->
+      <div class="selection-info" id="selection-info">
+        <div class="selection-header">
+          <span id="selected-count">0 elementos seleccionados</span>
+          <span id="selected-size">0 MB</span>
+        </div>
+        <div class="selection-sub">Listos para transferir a tu computadora</div>
+      </div>
+
+      <!-- Options -->
+      <div class="options-group">
+        <div class="option-row">
+          <div>
+            <div class="option-label">Convertir HEIC a JPG</div>
+            <div class="option-desc">Convierte automáticamente para máxima compatibilidad</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="chk-heic" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div>
+          <div class="option-label" style="margin-bottom: 6px;">Nombre de carpeta o álbum (opcional)</div>
+          <input type="text" id="album-name" class="album-input" placeholder="Ej: Viaje, Cumpleaños, Recientes">
+        </div>
+      </div>
+
+      <!-- Action Button -->
+      <button id="btn-upload" class="btn-submit" disabled>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="19" x2="12" y2="5"></line>
+          <polyline points="5 12 12 5 19 12"></polyline>
+        </svg>
+        <span>Enviar a la computadora</span>
+      </button>
+
+      <!-- Progress Section -->
+      <div class="progress-section" id="progress-section">
+        <div class="progress-labels">
+          <span id="progress-stat">Enviando 0 de 0</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+        <div class="current-file" id="current-filename">Preparando...</div>
+      </div>
+    </div>
+
+    <!-- Success View -->
+    <div class="card success-card" id="success-card">
+      <div class="success-icon">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <h2 class="success-title">¡Transferencia Completa!</h2>
+      <p class="success-desc" id="success-message">
+        Tus fotos se han guardado con éxito en la computadora.
+      </p>
+      <button class="btn-secondary" id="btn-more">Transferir más fotos</button>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('file-input');
+    const selectionInfo = document.getElementById('selection-info');
+    const selectedCount = document.getElementById('selected-count');
+    const selectedSize = document.getElementById('selected-size');
+    const btnUpload = document.getElementById('btn-upload');
+    const progressSection = document.getElementById('progress-section');
+    const progressFill = document.getElementById('progress-fill');
+    const progressStat = document.getElementById('progress-stat');
+    const progressPct = document.getElementById('progress-pct');
+    const currentFilename = document.getElementById('current-filename');
+    const mainCard = document.getElementById('main-card');
+    const successCard = document.getElementById('success-card');
+    const successMsg = document.getElementById('success-message');
+    const btnMore = document.getElementById('btn-more');
+    const chkHeic = document.getElementById('chk-heic');
+    const albumName = document.getElementById('album-name');
+
+    let selectedFiles = [];
+
+    // Format bytes
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      selectedFiles = Array.from(e.target.files);
+      if (selectedFiles.length > 0) {
+        const totalBytes = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+        selectedCount.textContent = `${selectedFiles.length} ${selectedFiles.length === 1 ? 'elemento seleccionado' : 'elementos seleccionados'}`;
+        selectedSize.textContent = formatBytes(totalBytes);
+        selectionInfo.classList.add('active');
+        btnUpload.disabled = false;
+        btnUpload.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else {
+        selectionInfo.classList.remove('active');
+        btnUpload.disabled = true;
+      }
+    });
+
+    btnUpload.addEventListener('click', async () => {
+      if (selectedFiles.length === 0) return;
+
+      btnUpload.disabled = true;
+      progressSection.classList.add('active');
+
+      const total = selectedFiles.length;
+      let completed = 0;
+      let failed = 0;
+      const album = albumName.value.trim();
+      const convertHeic = chkHeic.checked;
+
+      for (let i = 0; i < total; i++) {
+        const file = selectedFiles[i];
+        progressStat.textContent = `Enviando ${i + 1} de ${total}`;
+        currentFilename.textContent = file.name;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('album_name', album);
+        formData.append('convert_heic', convertHeic ? 'true' : 'false');
+
+        try {
+          await uploadFileWithProgress(formData, (fileProgress) => {
+            const overallPct = Math.round(((i + fileProgress) / total) * 100);
+            progressPct.textContent = `${overallPct}%`;
+            progressFill.style.width = `${overallPct}%`;
+          });
+          completed++;
+        } catch (err) {
+          console.error('Error subiendo ' + file.name, err);
+          failed++;
+        }
+      }
+
+      // Finish
+      progressFill.style.width = '100%';
+      progressPct.textContent = '100%';
+
+      setTimeout(() => {
+        mainCard.style.display = 'none';
+        successCard.classList.add('active');
+        successMsg.textContent = `Se transfirieron ${completed} archivos correctamente a tu PC.` + (failed > 0 ? ` (${failed} fallaron)` : '');
+      }, 500);
+    });
+
+    function uploadFileWithProgress(formData, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/upload', true);
+
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            onProgress(e.loaded / e.total);
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(JSON.parse(xhr.responseText || '{}'));
+          } else {
+            reject(new Error(xhr.statusText || 'Error en subida'));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error('Error de red al subir archivo'));
+        xhr.send(formData);
+      });
+    }
+
+    btnMore.addEventListener('click', () => {
+      fileInput.value = '';
+      selectedFiles = [];
+      selectionInfo.classList.remove('active');
+      btnUpload.disabled = true;
+      progressSection.classList.remove('active');
+      progressFill.style.width = '0%';
+      mainCard.style.display = 'block';
+      successCard.classList.remove('active');
+    });
+  </script>
+</body>
+</html>

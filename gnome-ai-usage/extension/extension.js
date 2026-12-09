@@ -1,8 +1,8 @@
-// AI Usage — cuánto llevas consumido de tus límites de Claude y ChatGPT.
+// AI Usage — cuánto llevas consumido de tus límites de Claude y ChatGPT / Codex.
 //
-// Barra:  ✳ 31%   ◇ 54%      (la ventana de 5h de cada servicio)
-// Menú:   ambas ventanas con barra, el reset y, si el dato es de fichero,
-//         su antigüedad.
+// Barra:  ✳ 6%   ◇ 0%      (la ventana de 5h de cada servicio)
+// Menú:   ambas ventanas con barra continua, cuenta atrás de reinicio y
+//         antigüedad de la última lectura.
 
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -18,12 +18,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Gio, Soup} from './lib/gio-async.js';
 import {readCodexUsage} from './lib/codex.js';
 import {readClaudeUsage} from './lib/claude.js';
-import {level, clampPct, fmtDuration, fmtAge, secondsUntil} from './lib/util.js';
+import {level, clampPct, fmtDuration, fmtAge, secondsUntil, fmtPlan} from './lib/util.js';
 
 // Codex se lee de disco (barato). Claude sale por red, así que va más espaciado.
-const REFRESH_CODEX_SEC = 60;
-const REFRESH_CLAUDE_SEC = 300;
-const TICK_SEC = 30;            // solo repinta las cuentas atrás
+const REFRESH_CODEX_SEC = 45;
+const REFRESH_CLAUDE_SEC = 240;
+const TICK_SEC = 30;            // repinta las cuentas atrás
 
 const CLAUDE_SYMBOL = '✳';
 const CHATGPT_SYMBOL = '◇';
@@ -52,20 +52,18 @@ function usageBar(pct) {
             cr.fill();
         };
         rounded(width, [1, 1, 1, 0.09]);
-        const colors = {ok: [0.60, 0.73, 0.42, 1], warn: [0.90, 0.76, 0.52, 1],
-            crit: [0.89, 0.41, 0.46, 1], unknown: [0.55, 0.55, 0.60, 1]};
-        rounded(width * (pct ?? 0) / 100, colors[level(pct)]);
+        const colors = {
+            ok: [0.60, 0.73, 0.42, 1],
+            warn: [0.90, 0.76, 0.52, 1],
+            crit: [0.89, 0.41, 0.46, 1],
+            unknown: [0.55, 0.55, 0.60, 1],
+        };
+        const fillRatio = Math.max(0, Math.min(1, (pct ?? 0) / 100));
+        if (fillRatio > 0)
+            rounded(Math.max(height, width * fillRatio), colors[level(pct)]);
         cr.$dispose();
     });
     return area;
-}
-
-function resetDuration(seconds) {
-    if (seconds < 86400)
-        return fmtDuration(seconds);
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
-    return `${days}d ${hours}h`;
 }
 
 function createVerticalBox(params = {}) {
@@ -82,21 +80,33 @@ class ProviderBlock {
         this.item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         this.item.add_style_class_name('ai-usage-card-item');
         const box = createVerticalBox({
-            style_class: 'ai-usage-card', x_expand: true,
+            style_class: 'ai-usage-card',
+            x_expand: true,
         });
         const header = new St.BoxLayout({style_class: 'ai-usage-card-header', x_expand: true});
-        header.add_child(new St.Label({text: symbol,
+        header.add_child(new St.Label({
+            text: symbol,
             style_class: `ai-usage-provider-icon provider-${provider}`,
-            y_align: Clutter.ActorAlign.CENTER}));
-        header.add_child(new St.Label({text: title, style_class: 'ai-usage-title',
-            y_align: Clutter.ActorAlign.CENTER}));
-        this._plan = new St.Label({text: '', style_class: 'ai-usage-plan',
-            x_expand: true, x_align: Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.CENTER});
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        header.add_child(new St.Label({
+            text: title,
+            style_class: 'ai-usage-title',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._plan = new St.Label({
+            text: '',
+            style_class: 'ai-usage-plan',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         header.add_child(this._plan);
         box.add_child(header);
         this._rows = createVerticalBox({
-            style_class: 'ai-usage-windows', x_expand: true});
+            style_class: 'ai-usage-windows',
+            x_expand: true,
+        });
         box.add_child(this._rows);
         this._foot = new St.Label({text: '', style_class: 'ai-usage-foot'});
         this._foot.clutter_text.line_wrap = true;
@@ -111,36 +121,58 @@ class ProviderBlock {
         this._rows.visible = Boolean(state?.ok);
         this._foot.style_class = 'ai-usage-foot';
         if (!state || !state.ok) {
-            this._plan.text = state ? 'Sin conexión' : 'Conectando';
+            this._plan.text = state ? 'Sin conexión' : 'Conectando…';
             this._foot.text = state?.reason ?? 'Consultando tu consumo…';
             if (state)
                 this._foot.add_style_class_name('ai-usage-error');
             return;
         }
-        this._plan.text = state.plan ? String(state.plan) : 'Conectado';
+        this._plan.text = fmtPlan(state.plan) ?? 'Conectado';
         for (const w of state.windows) {
-            const pct = clampPct(w.pct);
-            const row = createVerticalBox({
-                style_class: 'ai-usage-window', x_expand: true});
-            const heading = new St.BoxLayout({x_expand: true});
-            heading.add_child(new St.Label({
-                text: w.label === '5h' ? 'Últimas 5 horas' : w.label,
-                style_class: 'ai-usage-wlabel', y_align: Clutter.ActorAlign.CENTER}));
-            heading.add_child(new St.Label({text: pct === null ? '—' : `${pct}%`,
-                style_class: `ai-usage-pct lvl-${level(pct)}`,
-                x_expand: true, x_align: Clutter.ActorAlign.END}));
-            row.add_child(heading);
-            row.add_child(usageBar(pct));
             const left = secondsUntil(w.resetsAt);
+            const expired = Boolean(w.resetPassed) || (left !== null && left <= 0);
+            const effectivePct = expired ? 0 : clampPct(w.pct);
+            const row = createVerticalBox({
+                style_class: 'ai-usage-window',
+                x_expand: true,
+            });
+            const heading = new St.BoxLayout({x_expand: true});
+            const labelText = w.label === '5h'
+                ? 'Ventana de 5 horas'
+                : w.label === 'Semana'
+                    ? 'Ventana semanal (7 días)'
+                    : w.label;
+            heading.add_child(new St.Label({
+                text: labelText,
+                style_class: 'ai-usage-wlabel',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+            heading.add_child(new St.Label({
+                text: effectivePct === null ? '—' : `${effectivePct}%`,
+                style_class: `ai-usage-pct lvl-${level(effectivePct)}`,
+                x_expand: true,
+                x_align: Clutter.ActorAlign.END,
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+            row.add_child(heading);
+            row.add_child(usageBar(effectivePct));
+
+            let resetText = 'Reinicio no disponible';
+            if (expired)
+                resetText = 'Período reiniciado (0% en la ventana actual)';
+            else if (left !== null && left > 0)
+                resetText = `Se reinicia en ${fmtDuration(left)}`;
+
             row.add_child(new St.Label({
-                text: left === null ? 'Reinicio no disponible' : left > 0
-                    ? `Se reinicia en ${resetDuration(left)}` : 'Esperando datos del nuevo período',
-                style_class: 'ai-usage-reset'}));
+                text: resetText,
+                style_class: 'ai-usage-reset',
+            }));
             this._rows.add_child(row);
         }
         const age = Math.floor(Date.now() / 1000) - (state.observedAt ?? 0);
         this._foot.text = state.observedAt && age > 90
-            ? `Actualizado ${fmtAge(age)}` : 'Actualizado ahora';
+            ? `Última lectura ${fmtAge(age)}`
+            : 'Actualizado ahora mismo';
     }
 }
 
@@ -153,10 +185,11 @@ class AiUsageIndicator extends PanelMenu.Button {
         this._session = new Soup.Session({timeout: 15});
         this._claudeState = null;
         this._codexState = null;
+        this._isRefreshing = false;
 
         // ── barra superior ──
         const box = new St.BoxLayout({
-            style_class: 'ai-usage-panel',
+            style_class: 'panel-status-indicators-box ai-usage-panel',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._claudeChip = this._makeChip(CLAUDE_SYMBOL, 'claude');
@@ -169,20 +202,31 @@ class AiUsageIndicator extends PanelMenu.Button {
         this.menu.box.add_style_class_name('ai-usage-menu');
         const heading = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const headingBox = createVerticalBox({
-            style_class: 'ai-usage-heading'});
-        headingBox.add_child(new St.Label({text: 'Tu consumo de IA', style_class: 'ai-usage-heading-title'}));
-        headingBox.add_child(new St.Label({text: 'Límites de uso de tus asistentes', style_class: 'ai-usage-subtitle'}));
+            style_class: 'ai-usage-heading',
+            x_expand: true,
+        });
+        headingBox.add_child(new St.Label({
+            text: 'Consumo de IA',
+            style_class: 'ai-usage-heading-title',
+        }));
+        headingBox.add_child(new St.Label({
+            text: 'Límites en tiempo real de Claude Code y ChatGPT Codex',
+            style_class: 'ai-usage-subtitle',
+        }));
         heading.add_child(headingBox);
         this.menu.addMenuItem(heading);
-        this._claudeBlock = new ProviderBlock('Claude', CLAUDE_SYMBOL, 'claude');
-        this._codexBlock = new ProviderBlock('Codex', CHATGPT_SYMBOL, 'codex');
+
+        this._claudeBlock = new ProviderBlock('Claude Code', CLAUDE_SYMBOL, 'claude');
+        this._codexBlock = new ProviderBlock('ChatGPT / Codex', CHATGPT_SYMBOL, 'codex');
         this.menu.addMenuItem(this._claudeBlock.item);
         this.menu.addMenuItem(this._codexBlock.item);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        const refreshItem = new PopupMenu.PopupImageMenuItem('Actualizar ahora', 'view-refresh-symbolic');
-        refreshItem.connect('activate', () => this._refreshAll());
-        this.menu.addMenuItem(refreshItem);
+        this._refreshItem = new PopupMenu.PopupImageMenuItem('Actualizar ahora', 'view-refresh-symbolic');
+        this._refreshItem.connect('activate', () => {
+            this._refreshAll();
+        });
+        this.menu.addMenuItem(this._refreshItem);
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open)
@@ -195,7 +239,10 @@ class AiUsageIndicator extends PanelMenu.Button {
     }
 
     _makeChip(symbol, provider) {
-        const box = new St.BoxLayout({style_class: 'ai-usage-chip'});
+        const box = new St.BoxLayout({
+            style_class: 'ai-usage-chip',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         box.add_child(new St.Label({
             text: symbol,
             style_class: `ai-usage-sym provider-${provider}`,
@@ -203,7 +250,7 @@ class AiUsageIndicator extends PanelMenu.Button {
         }));
         const val = new St.Label({
             text: '—',
-            style_class: 'ai-usage-val',
+            style_class: 'ai-usage-val lvl-unknown',
             y_align: Clutter.ActorAlign.CENTER,
         });
         box.add_child(val);
@@ -227,9 +274,19 @@ class AiUsageIndicator extends PanelMenu.Button {
         ];
     }
 
-    _refreshAll() {
-        this._refreshCodex();
-        this._refreshClaude();
+    async _refreshAll() {
+        if (this._isRefreshing || this._destroyed)
+            return;
+        this._isRefreshing = true;
+        if (this._refreshItem)
+            this._refreshItem.label.text = 'Actualizando…';
+        await Promise.allSettled([
+            this._refreshCodex(),
+            this._refreshClaude(),
+        ]);
+        this._isRefreshing = false;
+        if (!this._destroyed && this._refreshItem)
+            this._refreshItem.label.text = 'Actualizar ahora';
     }
 
     async _refreshCodex() {
@@ -269,11 +326,13 @@ class AiUsageIndicator extends PanelMenu.Button {
             chip.val.style_class = 'ai-usage-val lvl-unknown';
             return;
         }
-        // En la barra enseñamos la ventana corta, que es la que se agota antes.
+        // En la barra enseñamos la ventana corta (5h), teniendo en cuenta si ya se reinició.
         const w = state.windows.find(x => x.label === '5h') ?? state.windows[0];
-        const pct = clampPct(w?.pct);
+        const left = secondsUntil(w?.resetsAt);
+        const expired = Boolean(w?.resetPassed) || (left !== null && left <= 0);
+        const pct = expired ? 0 : clampPct(w?.pct);
         chip.val.text = pct === null ? '—' : `${pct}%`;
-        chip.val.style_class = `ai-usage-val lvl-${level(w?.pct)}`;
+        chip.val.style_class = `ai-usage-val lvl-${level(pct)}`;
     }
 
     destroy() {

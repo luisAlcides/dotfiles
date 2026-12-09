@@ -1,4 +1,4 @@
-// Lado ChatGPT.
+// Lado ChatGPT / Codex.
 //
 // Codex guarda en cada sesión (~/.codex/sessions/AAAA/MM/DD/rollout-*.jsonl)
 // los límites que le devuelve el servidor de OpenAI, en eventos:
@@ -8,20 +8,22 @@
 //      "secondary":{"used_percent":13.0,"window_minutes":10080,"resets_at":...},
 //      "plan_type":"plus"}}}
 //
-// Es el porcentaje real, no una estimación. La contrapartida es que solo se
-// refresca cuando ejecutas `codex`: por eso devolvemos también `observedAt`,
-// para poder avisar de que el dato está viejo.
+// Es el porcentaje real, no una estimación. Si la ventana ya superó `resets_at`,
+// el período ya se reinició a 0 %. Además, si `plan_type` viene nulo en versiones
+// recientes de Codex CLI, rescatamos el plan desde ~/.codex/auth.json.
 
 import GLib from 'gi://GLib';
 import {Gio} from './gio-async.js';
-import {toUnix} from './util.js';
+import {toUnix, secondsUntil} from './util.js';
 
 const SESSIONS_DIR = GLib.build_filenamev([GLib.get_home_dir(), '.codex', 'sessions']);
+const AUTH_PATH = GLib.build_filenamev([GLib.get_home_dir(), '.codex', 'auth.json']);
 
 // Los rollout crecen hasta varios MB, pero el último rate_limits está siempre
 // al final: leemos solo la cola.
 const TAIL_BYTES = 512 * 1024;
 const CHUNK = 64 * 1024;
+const MAX_CANDIDATE_FILES = 5;
 
 /** Etiqueta legible para una ventana de N minutos. */
 function windowLabel(minutes) {
@@ -36,13 +38,38 @@ function windowLabel(minutes) {
     return `${Math.round(minutes / 60)}h`;
 }
 
-/** Recorre ~/.codex/sessions y devuelve el rollout modificado más recientemente. */
-async function newestRollout(cancellable) {
+/** Intenta extraer el plan (ej. 'plus', 'pro') del JWT en ~/.codex/auth.json. */
+async function readAuthPlan(cancellable) {
+    try {
+        const file = Gio.File.new_for_path(AUTH_PATH);
+        if (!file.query_exists(cancellable))
+            return null;
+        const [contents] = await file.load_contents_async(cancellable);
+        const data = JSON.parse(new TextDecoder('utf-8').decode(contents));
+        const idToken = data?.tokens?.id_token;
+        if (typeof idToken !== 'string')
+            return null;
+        const parts = idToken.split('.');
+        if (parts.length < 2)
+            return null;
+        let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4 !== 0)
+            b64 += '=';
+        const raw = GLib.base64_decode(b64);
+        const payload = JSON.parse(new TextDecoder('utf-8').decode(raw));
+        return payload?.['https://api.openai.com/auth']?.chatgpt_plan_type ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/** Recorre ~/.codex/sessions y devuelve los rollouts más recientes ordenados por mtime. */
+async function recentRollouts(cancellable) {
     const root = Gio.File.new_for_path(SESSIONS_DIR);
     if (!root.query_exists(cancellable))
-        return null;
+        return [];
 
-    let best = null;
+    const candidates = [];
     const pending = [root];
 
     while (pending.length > 0) {
@@ -52,7 +79,7 @@ async function newestRollout(cancellable) {
             en = await dir.enumerate_children_async(
                 'standard::name,standard::type,time::modified',
                 Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, cancellable);
-        } catch (e) {
+        } catch {
             continue;   // directorio ilegible: lo saltamos sin romper el barrido
         }
 
@@ -68,13 +95,14 @@ async function newestRollout(cancellable) {
                 } else if (name.startsWith('rollout-') && name.endsWith('.jsonl')) {
                     const dt = info.get_modification_date_time();
                     const mtime = dt ? dt.to_unix() : 0;
-                    if (best === null || mtime > best.mtime)
-                        best = {file: child, mtime};
+                    candidates.push({file: child, mtime});
                 }
             }
         }
     }
-    return best;
+
+    candidates.sort((a, b) => b.mtime - a.mtime);
+    return candidates.slice(0, MAX_CANDIDATE_FILES);
 }
 
 /** Lee los últimos `maxBytes` de un fichero y los decodifica como texto. */
@@ -115,7 +143,7 @@ async function readTail(file, maxBytes, cancellable) {
     } finally {
         try {
             stream.close(cancellable);
-        } catch (e) {
+        } catch {
             // cerrar de más no debe tumbar la lectura
         }
     }
@@ -124,56 +152,71 @@ async function readTail(file, maxBytes, cancellable) {
 /**
  * Devuelve el último estado de límites conocido de Codex.
  *
- * {ok:true, plan, windows:[{label,pct,resetsAt}], observedAt}
+ * {ok:true, plan, windows:[{label,pct,resetsAt,resetPassed}], observedAt}
  * {ok:false, reason}
  */
 export async function readCodexUsage(cancellable = null) {
-    const newest = await newestRollout(cancellable);
-    if (newest === null)
+    const rollouts = await recentRollouts(cancellable);
+    if (rollouts.length === 0)
         return {ok: false, reason: 'Sin sesiones de Codex en ~/.codex/sessions'};
 
-    const {text, truncated} = await readTail(newest.file, TAIL_BYTES, cancellable);
-    const lines = text.split('\n');
-    if (truncated)
-        lines.shift();      // la primera línea de la cola viene cortada
-
-    for (let i = lines.length - 1; i >= 0; i--) {
-        const line = lines[i];
-        if (!line.includes('"rate_limits"'))
-            continue;
-
-        let rec;
+    for (const candidate of rollouts) {
+        let text, truncated;
         try {
-            rec = JSON.parse(line);
-        } catch (e) {
+            ({text, truncated} = await readTail(candidate.file, TAIL_BYTES, cancellable));
+        } catch {
             continue;
         }
 
-        const rl = rec?.payload?.rate_limits;
-        if (!rl)
-            continue;
+        const lines = text.split('\n');
+        if (truncated)
+            lines.shift();      // la primera línea de la cola viene cortada
 
-        const windows = [];
-        for (const key of ['primary', 'secondary']) {
-            const w = rl[key];
-            if (!w || typeof w.used_percent !== 'number')
+        for (let i = lines.length - 1; i >= 0; i--) {
+            const line = lines[i];
+            if (!line.includes('"rate_limits"'))
                 continue;
-            windows.push({
-                label: windowLabel(w.window_minutes),
-                pct: w.used_percent,
-                resetsAt: toUnix(w.resets_at),
-            });
-        }
-        if (windows.length === 0)
-            continue;
 
-        return {
-            ok: true,
-            plan: rl.plan_type ?? null,
-            windows,
-            observedAt: toUnix(rec.timestamp) ?? newest.mtime,
-        };
+            let rec;
+            try {
+                rec = JSON.parse(line);
+            } catch {
+                continue;
+            }
+
+            const rl = rec?.payload?.rate_limits;
+            if (!rl)
+                continue;
+
+            const windows = [];
+            for (const key of ['primary', 'secondary']) {
+                const w = rl[key];
+                if (!w || typeof w.used_percent !== 'number')
+                    continue;
+                const resetsAt = toUnix(w.resets_at);
+                const left = secondsUntil(resetsAt);
+                const resetPassed = left !== null && left <= 0;
+                windows.push({
+                    label: windowLabel(w.window_minutes),
+                    pct: resetPassed ? 0 : w.used_percent,
+                    lastPct: w.used_percent,
+                    resetsAt,
+                    resetPassed,
+                });
+            }
+            if (windows.length === 0)
+                continue;
+
+            const plan = rl.plan_type ?? await readAuthPlan(cancellable);
+
+            return {
+                ok: true,
+                plan,
+                windows,
+                observedAt: toUnix(rec.timestamp) ?? candidate.mtime,
+            };
+        }
     }
 
-    return {ok: false, reason: 'La sesión de Codex aún no ha reportado límites'};
+    return {ok: false, reason: 'Las sesiones recientes de Codex aún no han reportado límites'};
 }

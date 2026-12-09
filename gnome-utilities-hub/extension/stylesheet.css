@@ -1,0 +1,199 @@
+/* Utilities Hub — Estilos Kanagawa / GNOME oscuros, limpios y coherentes */
+
+.utilities-hub-box {
+    spacing: 6px;
+}
+
+.utilities-hub-icon {
+    icon-size: 16px;
+    color: #dca383;
+}
+
+.utilities-hub-panel-label {
+    font-weight: bold;
+    color: #e7e3d5;
+}
+
+.utilities-hub-panel-badges {
+    spacing: 5px;
+    margin-left: 2px;
+}
+
+.utilities-hub-panel-chip {
+    font-size: 0.85em;
+    font-weight: bold;
+    padding: 1px 6px;
+    border-radius: 7px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #e7e3d5;
+}
+
+.utilities-hub-menu {
+    min-width: 26em;
+    padding: 8px;
+}
+
+.utilities-hub-header-box {
+    spacing: 3px;
+}
+
+.utilities-hub-header-title {
+    font-size: 1.25em;
+    font-weight: bold;
+    color: #e7e3d5;
+}
+
+.utilities-hub-subtitle {
+    font-size: 0.86em;
+    color: #a6a6b3;
+}
+
+.utilities-hub-card-item {
+    padding: 4px 10px;
+}
+
+.utilities-hub-card {
+    spacing: 10px;
+    padding: 14px 16px;
+    border-radius: 13px;
+    background-color: rgba(36, 36, 46, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #e7e3d5;
+}
+
+.utilities-hub-card-header {
+    spacing: 8px;
+}
+
+.utilities-hub-card-icon {
+    icon-size: 16px;
+    color: #7fb4ca;
+}
+
+.utilities-hub-card-title {
+    font-size: 1.05em;
+    font-weight: bold;
+    color: #e7e3d5;
+}
+
+.utilities-hub-badge {
+    padding: 2px 9px;
+    border-radius: 8px;
+    font-size: 0.78em;
+    font-weight: bold;
+}
+
+.utilities-hub-badge.active {
+    background-color: rgba(152, 187, 108, 0.22);
+    border: 1px solid rgba(152, 187, 108, 0.35);
+    color: #98bb6c;
+}
+
+.utilities-hub-badge.warn {
+    background-color: rgba(230, 195, 132, 0.22);
+    border: 1px solid rgba(230, 195, 132, 0.35);
+    color: #e6c384;
+}
+
+.utilities-hub-badge.inactive {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #a6a6b3;
+}
+
+.utilities-hub-stat {
+    font-size: 0.88em;
+    color: #b9b6c7;
+}
+
+.utilities-hub-ai-row {
+    spacing: 8px;
+    padding: 2px 0;
+}
+
+.utilities-hub-ai-name {
+    font-size: 0.92em;
+    font-weight: bold;
+}
+
+.utilities-hub-ai-val {
+    font-size: 0.92em;
+    font-weight: bold;
+}
+
+.provider-claude { color: #dca383; }
+.provider-codex { color: #7fb4ca; }
+.lvl-ok { color: #98bb6c; }
+.lvl-warn { color: #e6c384; }
+.lvl-crit { color: #e46876; }
+.lvl-unknown { color: #a6a6b3; }
+
+.utilities-hub-card-actions {
+    spacing: 6px;
+    margin-top: 2px;
+}
+
+.utilities-hub-action-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 0.85em;
+    font-weight: bold;
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e7e3d5;
+}
+
+.utilities-hub-action-btn:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.utilities-hub-action-btn:active {
+    background-color: rgba(127, 180, 202, 0.35);
+}
+
+.utilities-hub-action-btn.primary {
+    background-color: rgba(127, 180, 202, 0.22);
+    border: 1px solid rgba(127, 180, 202, 0.38);
+    color: #d8eef8;
+}
+
+.utilities-hub-action-btn.primary:hover {
+    background-color: rgba(127, 180, 202, 0.34);
+}
+
+.utilities-hub-mini-btn {
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 0.9em;
+    font-weight: bold;
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e7e3d5;
+}
+
+.utilities-hub-mini-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.utilities-hub-tools-row {
+    spacing: 6px;
+}
+
+.utilities-hub-tool-btn {
+    padding: 7px 10px;
+    border-radius: 9px;
+    font-size: 0.88em;
+    font-weight: bold;
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e7e3d5;
+    margin: 2px;
+}
+
+.utilities-hub-tool-btn:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.utilities-hub-tool-btn:active {
+    background-color: rgba(127, 180, 202, 0.35);
+}

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="phoneGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+
+  <!-- iPhone Outer Shell -->
+  <rect x="146" y="70" width="220" height="372" rx="44" fill="#334155" filter="url(#shadow)" stroke="#475569" stroke-width="3"/>
+  <rect x="156" y="80" width="200" height="352" rx="36" fill="#000000"/>
+
+  <!-- iPhone Dynamic Island -->
+  <rect x="226" y="92" width="60" height="16" rx="8" fill="#1e293b"/>
+
+  <!-- Screen Content: Photo with Mountains and Sun -->
+  <rect x="164" y="118" width="184" height="276" rx="20" fill="url(#screenGrad)"/>
+
+  <!-- Sun -->
+  <circle cx="280" cy="180" r="24" fill="#fde047" opacity="0.9"/>
+
+  <!-- Mountains -->
+  <path d="M164 340 L210 270 L260 330 L300 285 L348 350 L348 394 L164 394 Z" fill="#0f172a" opacity="0.8"/>
+  <path d="M190 394 L250 310 L290 360 L348 290 L348 394 Z" fill="#1e293b" opacity="0.9"/>
+
+  <!-- Home Indicator bar -->
+  <rect x="216" y="416" width="80" height="4" rx="2" fill="#94a3b8"/>
+
+  <!-- Download Arrow Badge -->
+  <circle cx="360" cy="360" r="54" fill="#2563eb" stroke="#ffffff" stroke-width="4" filter="url(#shadow)"/>
+  <path d="M360 332 L360 376 M342 362 L360 380 L378 362" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M336 392 L384 392" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+</svg>

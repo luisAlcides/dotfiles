@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Cambia el tema de kitty entre los de ~/.config/kitty/themes/.
+#
+#   kitty-theme              elegir de la lista (con fzf si está instalado)
+#   kitty-theme tokyo-night  poner ese tema
+#   kitty-theme next         pasar al siguiente
+#   kitty-theme list         ver los que hay
+set -euo pipefail
+
+DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kitty"
+TEMAS="$DIR/themes"
+ACTUAL="$DIR/current-theme.conf"
+NOMBRE="$DIR/.current-theme"
+
+mapfile -t temas < <(find "$TEMAS" -maxdepth 1 -name '*.conf' -printf '%f\n' | sed 's/\.conf$//' | sort)
+[ "${#temas[@]}" -gt 0 ] || { echo "No hay temas en $TEMAS" >&2; exit 1; }
+actual="$(cat "$NOMBRE" 2>/dev/null || true)"
+
+listar() {
+    for t in "${temas[@]}"; do
+        if [ "$t" = "$actual" ]; then echo "* $t"; else echo "  $t"; fi
+    done
+}
+
+poner() {
+    [ -f "$TEMAS/$1.conf" ] || { echo "No existe el tema «$1». Los que hay:" >&2; listar >&2; exit 1; }
+    cp "$TEMAS/$1.conf" "$ACTUAL"
+    echo "$1" > "$NOMBRE"
+    # kitty relee su configuración al recibir SIGUSR1: cambia en todas las ventanas abiertas.
+    pkill -USR1 -x kitty 2>/dev/null || true
+    echo "Tema: $1"
+}
+
+case "${1:-}" in
+    list) listar ;;
+    next)
+        siguiente="${temas[0]}"
+        for i in "${!temas[@]}"; do
+            if [ "${temas[$i]}" = "$actual" ]; then siguiente="${temas[$(( (i + 1) % ${#temas[@]} ))]}"; fi
+        done
+        poner "$siguiente" ;;
+    "")
+        if command -v fzf >/dev/null 2>&1 && [ -t 0 ]; then
+            elegido="$(printf '%s\n' "${temas[@]}" | fzf --prompt='Tema de kitty> ' --height=40% || true)"
+            [ -n "$elegido" ] && poner "$elegido"
+        else
+            listar
+        fi ;;
+    -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) poner "$1" ;;
+esac

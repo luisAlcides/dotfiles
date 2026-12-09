@@ -1,0 +1,29 @@
+# Plantilla para apps Django de CQ. Copia esta carpeta (Dockerfile + compose.yaml) a la raíz del proyecto.
+# Uso: docker compose up --build   →   http://localhost:8000
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"   # 5433 en tu PC para no chocar con un Postgres local
+
+  web:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app        # el código se recarga en vivo al guardar
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/app
+      DEBUG: "1"
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

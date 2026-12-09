@@ -26,9 +26,14 @@ export function level(pct) {
     return 'ok';
 }
 
-/** 7385 -> '2h 03m';  540 -> '9m' */
+/** 7385 -> '2h 03m'; 540 -> '9m'; 176400 -> '2d 1h' */
 export function fmtDuration(seconds) {
     const s = Math.max(0, Math.round(seconds));
+    if (s >= 86400) {
+        const d = Math.floor(s / 86400);
+        const h = Math.floor((s % 86400) / 3600);
+        return h > 0 ? `${d}d ${h}h` : `${d}d`;
+    }
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     if (h > 0)
@@ -62,4 +67,14 @@ export function toUnix(v) {
         return isNaN(t) ? null : Math.round(t / 1000);
     }
     return null;
+}
+
+/** Formatea el nombre del plan (ej. 'pro' -> 'Pro', 'plus' -> 'Plus'). */
+export function fmtPlan(plan) {
+    if (!plan)
+        return null;
+    const s = String(plan).trim();
+    if (!s)
+        return null;
+    return s.charAt(0).toUpperCase() + s.slice(1);
 }

@@ -1,0 +1,14 @@
+{
+  "uuid": "wifi-hotspot-toggle@heracle.local",
+  "name": "Wi-Fi Hotspot Toggle",
+  "description": "Acceso rápido en la barra superior para encender y apagar la zona con cobertura (Wi-Fi Hotspot).",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50"
+  ],
+  "version": 1
+}

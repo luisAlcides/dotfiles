@@ -53,8 +53,35 @@ def humano(n_bytes: float) -> str:
         n_bytes /= 1024
 
 
-def recolectar(entradas, recursivo=True, excluir=None):
-    """Expande archivos y carpetas a una lista de imagenes.
+def _dentro(ruta, carpeta):
+    """True si `ruta` es `carpeta` o esta en su interior (rutas ya resueltas)."""
+    return ruta == carpeta or carpeta in ruta.parents
+
+
+def _sin_repetir(relativa, usados):
+    """Devuelve `relativa`, o una variante "-2", "-3"... si ya esta tomada.
+
+    Se compara sin extension y sin distinguir mayusculas: IMG_1.HEIC e
+    IMG_1.JPG terminarian las dos en IMG_1.jpg.
+    """
+    candidata, n = relativa, 1
+    while str(candidata.with_suffix("")).casefold() in usados:
+        n += 1
+        candidata = relativa.with_name(f"{relativa.stem}-{n}{relativa.suffix}")
+    usados.add(str(candidata.with_suffix("")).casefold())
+    return candidata
+
+
+def recolectar(entradas, recursivo=True, excluir=None, plano=False):
+    """Expande archivos y carpetas a una lista de (imagen, ruta_relativa).
+
+    La ruta relativa es donde va a quedar cada imagen dentro del destino, y
+    reproduce lo que se paso:
+
+      - cada carpeta conserva su nombre y todas sus subcarpetas;
+      - los archivos sueltos van a la raiz del destino;
+      - si se pasa una sola carpeta (y nada mas), su contenido va directo al
+        destino, sin repetir el nombre de la carpeta.
 
     `excluir` es la carpeta de destino: se ignora todo lo que este dentro,
     para no volver a comprimir los resultados de una corrida anterior.
@@ -62,32 +89,63 @@ def recolectar(entradas, recursivo=True, excluir=None):
     excluida = Path(excluir).resolve() if excluir else None
 
     def fuera_del_destino(f):
-        if excluida is None:
-            return True
-        r = f.resolve()
-        return r != excluida and excluida not in r.parents
+        return excluida is None or not _dentro(f.resolve(), excluida)
 
-    archivos = []
+    def es_imagen(f):
+        return f.is_file() and f.suffix.lower() in EXTENSIONES
+
+    # separa carpetas y archivos sueltos, sin repetidos
+    carpetas, sueltos, vistos = [], [], set()
     for e in entradas:
         p = Path(e)
+        r = p.resolve()
+        if r in vistos:
+            continue
         if p.is_dir():
-            patron = "**/*" if recursivo else "*"
-            archivos += [
-                f for f in sorted(p.glob(patron))
-                if f.is_file() and f.suffix.lower() in EXTENSIONES
-                and fuera_del_destino(f)
-            ]
-        elif p.is_file() and p.suffix.lower() in EXTENSIONES:
-            if fuera_del_destino(p):
-                archivos.append(p)
-    # quita duplicados conservando el orden
-    vistos, unicos = set(), []
-    for f in archivos:
-        r = f.resolve()
-        if r not in vistos:
             vistos.add(r)
-            unicos.append(f)
-    return unicos
+            carpetas.append((p, r))
+        elif es_imagen(p):
+            vistos.add(r)
+            sueltos.append((p, r))
+
+    if recursivo:
+        # lo que ya esta dentro de otra carpeta elegida se procesa con ella
+        raices = [r for _, r in carpetas]
+        carpetas = [(p, r) for p, r in carpetas
+                    if not any(r != otra and otra in r.parents for otra in raices)]
+        sueltos = [(p, r) for p, r in sueltos
+                   if not any(otra in r.parents for otra in raices)]
+
+    con_nombre = len(carpetas) + len(sueltos) > 1
+    nombres, usados, vistos, plan = set(), set(), set(), []
+
+    def anotar(f, relativa):
+        r = f.resolve()
+        if r in vistos or not fuera_del_destino(f):
+            return
+        vistos.add(r)
+        if plano:
+            relativa = Path(f.name)
+        plan.append((f, _sin_repetir(relativa, usados)))
+
+    for p, r in carpetas:
+        prefijo = Path()
+        if con_nombre:
+            # dos carpetas con el mismo nombre (de sitios distintos) no se mezclan
+            nombre, n = r.name or "raiz", 1
+            while nombre.casefold() in nombres:
+                n += 1
+                nombre = f"{r.name or 'raiz'}-{n}"
+            nombres.add(nombre.casefold())
+            prefijo = Path(nombre)
+        for f in sorted(p.glob("**/*" if recursivo else "*")):
+            if es_imagen(f):
+                anotar(f, prefijo / f.relative_to(p))
+
+    for p, _ in sueltos:
+        anotar(p, Path(p.name))
+
+    return plan
 
 
 def codificar(img, formato, calidad, conservar_exif, exif_bytes,
@@ -164,8 +222,8 @@ def buscar_calidad(img, formato, limite_bytes, conservar_exif, exif_bytes,
 
 def procesar(tarea):
     """Procesa una imagen. Corre en un proceso aparte."""
-    (ruta, dir_salida, dir_base, lado_max, calidad, formato,
-     max_kb, conservar_exif, sobrescribir, plano, submuestreo, nitidez) = tarea
+    (ruta, dir_salida, relativa, lado_max, calidad, formato,
+     max_kb, conservar_exif, sobrescribir, submuestreo, nitidez) = tarea
 
     origen = Path(ruta)
     try:
@@ -217,14 +275,7 @@ def procesar(tarea):
 
         # 5. Ruta de destino
         ext = {"jpeg": ".jpg", "webp": ".webp", "png": ".png"}[fmt]
-        if plano:
-            relativa = Path(origen.name)
-        else:
-            try:
-                relativa = origen.resolve().relative_to(Path(dir_base).resolve())
-            except ValueError:
-                relativa = Path(origen.name)
-        destino = Path(dir_salida) / relativa.with_suffix(ext)
+        destino = Path(dir_salida) / Path(relativa).with_suffix(ext)
         destino.parent.mkdir(parents=True, exist_ok=True)
 
         if destino.exists() and not sobrescribir:
@@ -255,6 +306,10 @@ def main():
   python3 optimizar.py fotos/ --preset documento  # papeles/formularios
   python3 optimizar.py fotos/ --max-kb 300        # que ninguna pase de 300 KB
   python3 optimizar.py a.HEIC b.jpg -o salida/
+  python3 optimizar.py viaje/ boda/ -o salida/    # -> salida/viaje, salida/boda
+
+Con varias carpetas, cada una conserva su nombre y sus subcarpetas dentro
+del destino. Con una sola, su contenido va directo al destino.
 """,
     )
     ap.add_argument("entradas", nargs="+", help="archivos y/o carpetas")
@@ -297,21 +352,20 @@ def main():
     if args.formato is not None:
         formato = args.formato
 
-    archivos = recolectar(args.entradas, recursivo=not args.no_recursivo,
-                          excluir=args.salida)
-    if not archivos:
+    plan = recolectar(args.entradas, recursivo=not args.no_recursivo,
+                      excluir=args.salida, plano=args.plano)
+    if not plan:
         print("No se encontraron imagenes.", file=sys.stderr)
         return 1
+    archivos = [f for f, _ in plan]
+    # como se muestra cada imagen en el progreso: con su subcarpeta de destino
+    visible = {str(f): str(rel.parent / f.name) for f, rel in plan}
 
     heic = [f for f in archivos if f.suffix.lower() in (".heic", ".heif")]
     if heic and not HEIF_OK:
         print(f"AVISO: hay {len(heic)} archivo(s) HEIC del iPhone y falta el "
               f"soporte HEIC.\n       Instalalo con:  pip install pillow-heif\n",
               file=sys.stderr)
-
-    # carpeta base comun para reproducir la estructura de subcarpetas
-    dirs = [str(Path(e).resolve()) for e in args.entradas if Path(e).is_dir()]
-    dir_base = os.path.commonpath(dirs) if dirs else str(Path.cwd())
 
     if args.json:
         print(json.dumps({"evento": "inicio", "total": len(archivos),
@@ -324,10 +378,10 @@ def main():
               f"destino: {args.salida}\n")
 
     tareas = [
-        (str(f), args.salida, dir_base, lado_max, calidad, formato,
-         args.max_kb, args.conservar_exif, args.sobrescribir, args.plano,
+        (str(f), args.salida, str(rel), lado_max, calidad, formato,
+         args.max_kb, args.conservar_exif, args.sobrescribir,
          submuestreo, nitidez)
-        for f in archivos
+        for f, rel in plan
     ]
 
     t0 = time.time()
@@ -338,7 +392,7 @@ def main():
         futuros = [pool.submit(procesar, t) for t in tareas]
         for i, fut in enumerate(as_completed(futuros), 1):
             origen, destino, ini, fin, nota = fut.result()
-            nombre = Path(origen).name
+            nombre = visible.get(origen, Path(origen).name)
             if destino is None:
                 fallidos += 1
                 if args.json:
