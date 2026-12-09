@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Lanzador: usa el entorno propio (con soporte HEIC del iPhone).
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$DIR/.venv/bin/python" "$DIR/optimizar.py" "$@"
