@@ -1,0 +1,7 @@
+{
+  "uuid": "respaldo-onedrive@heracle.local",
+  "name": "Respaldo OneDrive",
+  "description": "Muestra en la barra superior qué se está subiendo a OneDrive con el comando respaldo-onedrive: carpeta, progreso, velocidad, tiempo restante y archivos en curso.",
+  "shell-version": ["48", "49", "50"],
+  "version": 1
+}

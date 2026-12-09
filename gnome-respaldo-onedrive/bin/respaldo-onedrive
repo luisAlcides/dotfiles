@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Respalda Documents, Downloads, Pictures, Videos y Music a OneDrive
+# (onedrive:Respaldo-Linux/<carpeta>). Lo ejecuta un timer de systemd a diario.
+#
+# - Espejo con `rclone sync`: lo que borres aquí se quita del respaldo, PERO la
+#   versión anterior de todo lo borrado o modificado se guarda en
+#   onedrive:Respaldo-Linux/_versiones/<fecha>/ (se limpian las de más de 90 días).
+# - El progreso se publica en ~/.cache/respaldo-onedrive/ (estado.json y
+#   stats.json) para la extensión de GNOME "Respaldo OneDrive".
+# - Uso manual:  respaldo-onedrive            (respaldar ahora)
+#                respaldo-onedrive --dry-run  (ver qué subiría, sin subir nada)
+set -uo pipefail
+
+DESTINO="onedrive:Respaldo-Linux"
+CARPETAS=(Documents Downloads Pictures Videos Music)
+VERSIONES="$DESTINO/_versiones/$(date +%Y-%m-%d_%H%M)"
+CONSERVAR_VERSIONES="90d"
+DIR="$HOME/.cache/respaldo-onedrive"
+LOG="$DIR/respaldo.log"
+EXTRA=("$@")
+SECO=0; [[ " ${EXTRA[*]} " == *" --dry-run "* ]] && SECO=1
+
+mkdir -p "$DIR"
+exec > >(tee -a "$LOG") 2>&1
+
+notificar() {  # urgencia título mensaje
+  local bus="unix:path=/run/user/$(id -u)/bus"
+  DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-$bus}" \
+    notify-send --app-name="Respaldo OneDrive" --icon=folder-cloud \
+      --urgency="$1" "$2" "$3" 2>/dev/null || true
+}
+
+# estado.json: lo que lee la extensión (escritura atómica)
+INICIO=$(date +%s)
+estado() {  # estado carpeta indice [fallos]
+  (( SECO )) && return 0
+  jq -n --arg estado "$1" --arg carpeta "$2" --argjson indice "$3" \
+        --argjson total "${#CARPETAS[@]}" --argjson inicio "$INICIO" \
+        --argjson ahora "$(date +%s)" --arg fallos "${4:-}" --arg log "$LOG" \
+        '{estado:$estado, carpeta:$carpeta, indice:$indice, total:$total,
+          inicio:$inicio, actualizado:$ahora, fallos:$fallos, log:$log}' \
+    > "$DIR/estado.json.tmp" && mv -f "$DIR/estado.json.tmp" "$DIR/estado.json"
+}
+
+# Si el script se corta de golpe, que la extensión no se quede en "subiendo".
+terminado=0
+trap '(( terminado )) || estado error "" 0 "interrumpido"' EXIT
+# Pausa (systemctl --user stop, cerrar sesión, botón «Pausar»): no es un error.
+pausar() {
+  terminado=1
+  [ -n "${pid:-}" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+  rm -f "$DIR/stats.json"
+  estado pausado "${c:-}" "${i:-0}"
+  echo "PAUSADO $(date '+%F %T') en ${c:-?}"
+  exit 0
+}
+trap pausar TERM INT
+
+# Excluir: copias duplicadas, instaladores, entornos, llaves privadas y secretos.
+FILTROS=(
+  --exclude "*.iso"
+  --exclude "/.rep/**"
+  --exclude "node_modules/**" --exclude "env/**" --exclude ".venv/**" --exclude "__pycache__/**"
+  --exclude ".ssh/**" --exclude ".gnupg/**" --exclude "llaves-ssh-gpg.tar.gz"
+  --exclude "id_rsa" --exclude "id_ed25519*" --exclude "*.pem"
+  --exclude ".Trash-*/**"
+  --exclude ".env" --exclude ".env.*" --exclude "config.env"
+)
+# Exclusiones personales (no se versionan): una regla por línea.
+EXCLUIR_LOCAL="$HOME/.config/respaldo-onedrive/excluir.txt"
+[ -f "$EXCLUIR_LOCAL" ] && FILTROS+=(--exclude-from "$EXCLUIR_LOCAL")
+
+echo
+echo "===== $(date '+%F %T') respaldo a OneDrive ====="
+(( SECO )) || notificar low "Respaldo OneDrive" "Subiendo Documents, Downloads, Pictures, Videos y Music…"
+
+fallos=()
+i=0
+for c in "${CARPETAS[@]}"; do
+  i=$((i + 1))
+  [ -d "$HOME/$c" ] || continue
+  echo "--- $c"
+  estado subiendo "$c" "$i"
+  : > "$DIR/rclone.jsonl"; rm -f "$DIR/stats.json"
+
+  rclone sync "$HOME/$c" "$DESTINO/$c" \
+      --backup-dir "$VERSIONES/$c" \
+      "${FILTROS[@]}" \
+      --transfers 4 --checkers 8 --fast-list \
+      --use-json-log --stats 2s --stats-log-level NOTICE --log-level NOTICE \
+      --log-file "$DIR/rclone.jsonl" "${EXTRA[@]}" &
+  pid=$!
+
+  # Publicar la última línea de estadísticas mientras rclone trabaja.
+  while kill -0 "$pid" 2>/dev/null; do
+    tail -n 1 "$DIR/rclone.jsonl" 2>/dev/null | jq -c '.stats // empty' > "$DIR/stats.json.tmp" 2>/dev/null \
+      && [ -s "$DIR/stats.json.tmp" ] && mv -f "$DIR/stats.json.tmp" "$DIR/stats.json"
+    sleep 2
+  done
+  wait "$pid"; rc=$?
+
+  # Resumen legible en el registro (la última estadística y los errores).
+  jq -r 'select(.level=="error") | "  ERROR: \(.msg)"' "$DIR/rclone.jsonl" 2>/dev/null | tail -20
+  tail -n 1 "$DIR/rclone.jsonl" 2>/dev/null | jq -r '.stats // empty |
+    "  \(.transfers) archivos subidos, \((.bytes/1048576*10|floor)/10) MiB, \(.errors) errores"' 2>/dev/null
+  (( rc == 0 )) || fallos+=("$c")
+done
+
+if (( ! SECO )); then
+  rclone delete "$DESTINO/_versiones" --min-age "$CONSERVAR_VERSIONES" --rmdirs --log-level ERROR 2>/dev/null || true
+fi
+
+dur=$(( $(date +%s) - INICIO ))
+tiempo="$((dur / 60)) min $((dur % 60)) s"
+terminado=1
+rm -f "$DIR/stats.json"
+if (( ${#fallos[@]} == 0 )); then
+  echo "OK en $tiempo"
+  estado ok "" 0
+  (( SECO )) || notificar normal "Respaldo OneDrive completado ✔" "Tus carpetas están en OneDrive/Respaldo-Linux ($tiempo)."
+else
+  echo "FALLÓ: ${fallos[*]}"
+  estado error "" 0 "${fallos[*]}"
+  notificar critical "Respaldo OneDrive con errores ✗" "Fallaron: ${fallos[*]}\nRevisa $LOG"
+  exit 1
+fi

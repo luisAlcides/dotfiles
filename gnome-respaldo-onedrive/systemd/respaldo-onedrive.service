@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo de Documents, Downloads, Pictures, Videos y Music a OneDrive
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/respaldo-onedrive
+Nice=10
+IOSchedulingClass=idle

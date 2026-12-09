@@ -1,0 +1,36 @@
+.respaldo-od-etiqueta {
+  padding-left: 4px;
+  font-feature-settings: "tnum";
+}
+
+.respaldo-od-titulo {
+  font-weight: bold;
+}
+
+.respaldo-od-subtitulo {
+  font-size: 0.9em;
+  font-weight: bold;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.respaldo-od-detalle {
+  font-size: 0.9em;
+  font-feature-settings: "tnum";
+}
+
+.respaldo-od-archivo {
+  font-size: 0.85em;
+  font-family: monospace;
+}
+
+.respaldo-od-barra-fondo {
+  height: 8px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.respaldo-od-barra-relleno {
+  height: 8px;
+  border-radius: 4px;
+  background-color: #3584e4;
+}

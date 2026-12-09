@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo diario a OneDrive (18:00, o al encender si se saltó)
+
+[Timer]
+OnCalendar=*-*-* 18:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
