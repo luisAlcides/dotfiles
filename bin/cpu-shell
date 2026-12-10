@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Mide cuánta CPU usa GNOME Shell durante N segundos (por defecto 15).
+# % de UN núcleo: 100 % = un núcleo entero ocupado.
+P=$(pgrep -xo gnome-shell) || { echo "gnome-shell no está corriendo" >&2; exit 1; }
+N="${1:-15}"; HZ=$(getconf CLK_TCK)
+a=$(awk '{print $14+$15}' /proc/$P/stat); sleep "$N"; b=$(awk '{print $14+$15}' /proc/$P/stat)
+echo "GNOME Shell: $(echo "scale=1; ($b-$a)*100/$HZ/$N" | bc) % de un núcleo durante ${N}s"
