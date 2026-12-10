@@ -7,7 +7,7 @@ en la barra superior qué se está subiendo.
 | Ruta | Qué es |
 |---|---|
 | `bin/respaldo-onedrive` | El respaldo (`rclone sync` por carpeta) |
-| `systemd/` | Servicio + timer de usuario: todos los días a las 18:00 (o al encender si se saltó) |
+| `systemd/` | Servicio + timer de usuario: todos los días a las 16:00 (o al encender si se saltó) |
 | `extension/` | Indicador: carpeta, %, velocidad, tiempo restante, archivos en curso, pausa |
 
 ## Cómo funciona

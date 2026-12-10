@@ -16,7 +16,7 @@ rclone listremotes | grep -qx 'onedrive:' || \
 echo "==> Script en ~/.local/bin/respaldo-onedrive"
 install -Dm755 "$SRC/bin/respaldo-onedrive" "$HOME/.local/bin/respaldo-onedrive"
 
-echo "==> Timer de systemd (diario 18:00)"
+echo "==> Timer de systemd (diario 16:00)"
 mkdir -p "$HOME/.config/systemd/user"
 cp "$SRC"/systemd/respaldo-onedrive.{service,timer} "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload

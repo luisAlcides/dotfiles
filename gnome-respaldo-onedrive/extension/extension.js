@@ -221,7 +221,7 @@ class Indicador extends PanelMenu.Button {
             this._ponerIcono('folder-remote-symbolic', '');
             this._titulo.label.text = 'Respaldo al día ✔';
             this._detalle1.label.text = `Último respaldo: ${cuando(e.actualizado)}  (${duracion(dur)})`;
-            this._detalle2.label.text = 'Siguiente: hoy o mañana a las 18:00';
+            this._detalle2.label.text = 'Siguiente: hoy o mañana a las 16:00';
             this._detalle2.visible = true;
         } else {
             this._ponerIcono('dialog-warning-symbolic', '');
