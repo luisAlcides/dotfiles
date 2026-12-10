@@ -12,7 +12,11 @@ en la barra superior qué se está subiendo.
 
 ## Cómo funciona
 
-- **Espejo con versiones**: lo borrado o modificado se mueve a
+- **Solo sube lo nuevo o modificado.** Lo que muevas o renombres en la laptop
+  se mueve también en OneDrive sin volver a subirlo (`--track-renames`).
+- **Lo borrado en la laptop no se pierde**: pasa a
+  `Respaldo-Linux/_eliminados/<fecha>/` y se queda ahí para siempre.
+- **Versiones**: la versión anterior de un archivo modificado va a
   `Respaldo-Linux/_versiones/<fecha>/` y se guarda 90 días.
 - **Excluye** ISOs, entornos (`node_modules`, `.venv`…), llaves privadas,
   archivos `.env` y lo que pongas en `~/.config/respaldo-onedrive/excluir.txt`

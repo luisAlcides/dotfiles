@@ -2,8 +2,12 @@
 # Respalda Documents, Downloads, Pictures, Videos y Music a OneDrive
 # (onedrive:Respaldo-Linux/<carpeta>). Lo ejecuta un timer de systemd a diario.
 #
-# - Espejo con `rclone sync`: lo que borres aquí se quita del respaldo, PERO la
-#   versión anterior de todo lo borrado o modificado se guarda en
+# - Lo nuevo y lo modificado se sube; lo que muevas o renombres aquí se mueve
+#   también en OneDrive (sin volver a subirlo, --track-renames).
+# - Lo que BORRES aquí NO se pierde en OneDrive: pasa a
+#   onedrive:Respaldo-Linux/_eliminados/<fecha>/<carpeta>/<ruta> y se queda ahí
+#   para siempre (bórralo a mano en OneDrive si ya no lo quieres).
+# - La versión anterior de un archivo modificado va a
 #   onedrive:Respaldo-Linux/_versiones/<fecha>/ (se limpian las de más de 90 días).
 # - El progreso se publica en ~/.cache/respaldo-onedrive/ (estado.json y
 #   stats.json) para la extensión de GNOME "Respaldo OneDrive".
@@ -13,7 +17,9 @@ set -uo pipefail
 
 DESTINO="onedrive:Respaldo-Linux"
 CARPETAS=(Documents Downloads Pictures Videos Music)
-VERSIONES="$DESTINO/_versiones/$(date +%Y-%m-%d_%H%M)"
+FECHA=$(date +%Y-%m-%d_%H%M)
+VERSIONES="$DESTINO/_versiones/$FECHA"
+ELIMINADOS="$DESTINO/_eliminados/$FECHA"
 CONSERVAR_VERSIONES="90d"
 DIR="$HOME/.cache/respaldo-onedrive"
 LOG="$DIR/respaldo.log"
@@ -70,6 +76,21 @@ FILTROS=(
 EXCLUIR_LOCAL="$HOME/.config/respaldo-onedrive/excluir.txt"
 [ -f "$EXCLUIR_LOCAL" ] && FILTROS+=(--exclude-from "$EXCLUIR_LOCAL")
 
+# rclone deja en $VERSIONES/<carpeta> tanto lo borrado como la versión vieja de
+# lo modificado. Lo que ya no existe aquí se pasa a $ELIMINADOS, que no se
+# limpia nunca; las versiones viejas se quedan en _versiones (90 días).
+separar_eliminados() {
+  local c=$1 lista="$DIR/eliminados.txt" rel
+  : > "$lista"
+  rclone lsf -R --files-only "$VERSIONES/$c" 2>/dev/null | while IFS= read -r rel; do
+    [ -e "$HOME/$c/$rel" ] || printf '%s\n' "$rel" >> "$lista"
+  done
+  [ -s "$lista" ] || return 0
+  echo "  $(wc -l < "$lista") archivos borrados aquí → se conservan en _eliminados/$FECHA/$c"
+  rclone move "$VERSIONES/$c" "$ELIMINADOS/$c" --files-from-raw "$lista" \
+      --delete-empty-src-dirs --log-level ERROR || echo "  AVISO: no se pudieron mover a _eliminados (siguen en _versiones)"
+}
+
 echo
 echo "===== $(date '+%F %T') respaldo a OneDrive ====="
 (( SECO )) || notificar low "Respaldo OneDrive" "Subiendo Documents, Downloads, Pictures, Videos y Music…"
@@ -84,7 +105,7 @@ for c in "${CARPETAS[@]}"; do
   : > "$DIR/rclone.jsonl"; rm -f "$DIR/stats.json"
 
   rclone sync "$HOME/$c" "$DESTINO/$c" \
-      --backup-dir "$VERSIONES/$c" \
+      --backup-dir "$VERSIONES/$c" --track-renames \
       "${FILTROS[@]}" \
       --transfers 4 --checkers 8 --fast-list \
       --use-json-log --stats 2s --stats-log-level NOTICE --log-level NOTICE \
@@ -104,6 +125,7 @@ for c in "${CARPETAS[@]}"; do
   tail -n 1 "$DIR/rclone.jsonl" 2>/dev/null | jq -r '.stats // empty |
     "  \(.transfers) archivos subidos, \((.bytes/1048576*10|floor)/10) MiB, \(.errors) errores"' 2>/dev/null
   (( rc == 0 )) || fallos+=("$c")
+  (( SECO )) || separar_eliminados "$c"
 done
 
 if (( ! SECO )); then
