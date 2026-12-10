@@ -82,3 +82,13 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"
 [ -f "$HOME/.atuin/bin/env" ] && source "$HOME/.atuin/bin/env"
 command -v atuin &>/dev/null && eval "$(atuin init zsh)"
+
+# Cursor de kitty: rota por los colores de Gruvbox en cada prompt (solo con el tema gruvbox-dark)
+_gruvbox_cursor=(fb4934 fe8019 fabd2f b8bb26 8ec07c 83a598 d3869b)
+_gruvbox_cursor_i=0
+_gruvbox_cursor_precmd() {
+  [[ "$(<~/.config/kitty/.current-theme 2>/dev/null)" == gruvbox-dark ]] || { printf '\e]112\a'; return }
+  printf '\e]12;#%s\a' "${_gruvbox_cursor[$(( _gruvbox_cursor_i % ${#_gruvbox_cursor} + 1 ))]}"
+  (( _gruvbox_cursor_i++ ))
+}
+autoload -Uz add-zsh-hook && add-zsh-hook precmd _gruvbox_cursor_precmd
