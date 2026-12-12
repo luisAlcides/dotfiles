@@ -1,0 +1,13 @@
+#!/bin/sh
+# Restaura el tema que tenías antes (Yaru)
+gsettings set org.gnome.desktop.interface gtk-theme 'Yaru'
+gsettings set org.gnome.desktop.interface icon-theme 'Yaru'
+gsettings set org.gnome.desktop.interface cursor-theme 'Gruvbox-Arcoiris'
+gsettings set org.gnome.desktop.interface color-scheme 'default'
+gsettings set org.gnome.desktop.interface accent-color 'orange'
+# Barra superior: volver al tema de Ubuntu
+gsettings set org.gnome.shell.extensions.user-theme name '' 2>/dev/null
+# Antes no tenías ~/.config/gtk-4.0: quitar lo que pone el tema Gruvbox
+rm -rf "$HOME/.config/gtk-4.0/gtk.css" "$HOME/.config/gtk-4.0/gtk-dark.css" "$HOME/.config/gtk-4.0/assets" "$HOME/.config/gtk-4.0/windows-assets"
+rmdir "$HOME/.config/gtk-4.0" 2>/dev/null
+notify-send "Tema" "Restaurado el tema original (Yaru)" 2>/dev/null || true

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Abre el escritorio completo de Windows (WinApps)
+exec "$HOME/.local/bin/winapps" windows "$@"

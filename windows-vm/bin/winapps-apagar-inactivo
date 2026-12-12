@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Apaga Windows (contenedor WinApps) si lleva APAGAR_TRAS_MIN minutos en pausa,
+# para liberar también la RAM. Lo ejecuta un timer de systemd (usuario) cada 2 min.
+# WinApps lo vuelve a arrancar solo al abrir una app.
+set -uo pipefail
+
+APAGAR_TRAS_MIN=${APAGAR_TRAS_MIN:-5}
+ESTADO_ARCHIVO="${XDG_RUNTIME_DIR:-/tmp}/winapps-pausado-desde"
+COMPOSE="$HOME/.config/winapps/compose.yaml"
+
+estado=$(docker inspect --format '{{.State.Status}}' WinApps 2>/dev/null || echo "no-existe")
+
+if [ "$estado" != "paused" ]; then
+  rm -f "$ESTADO_ARCHIVO"
+  exit 0
+fi
+
+ahora=$(date +%s)
+[ -f "$ESTADO_ARCHIVO" ] || echo "$ahora" > "$ESTADO_ARCHIVO"
+desde=$(cat "$ESTADO_ARCHIVO")
+
+if (( ahora - desde >= APAGAR_TRAS_MIN * 60 )); then
+  # Un contenedor pausado no recibe la señal de apagado: hay que reanudarlo primero
+  # para que Windows se apague de forma ordenada (stop_grace_period: 120s).
+  docker compose --file "$COMPOSE" unpause >/dev/null 2>&1
+  docker compose --file "$COMPOSE" stop >/dev/null 2>&1
+  rm -f "$ESTADO_ARCHIVO"
+  notify-send --app-name="WinApps" --urgency=low "WinApps" "Windows apagado tras ${APAGAR_TRAS_MIN} min en pausa." 2>/dev/null || true
+fi

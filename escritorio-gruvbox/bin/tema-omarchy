@@ -1,0 +1,19 @@
+#!/bin/sh
+# Gruvbox claro + iconos Papercraft de Omarchy (la terminal no se toca)
+T="Gruvbox-Light"
+gsettings set org.gnome.desktop.interface color-scheme 'default'
+gsettings set org.gnome.desktop.interface icon-theme 'Omarchy-Papercraft-Gruvbox-Light'
+if [ -d "$HOME/.themes/$T" ]; then
+  gsettings set org.gnome.desktop.interface gtk-theme "$T"
+  SRC="$HOME/.themes/$T/gtk-4.0"
+  mkdir -p "$HOME/.config/gtk-4.0"
+  for f in gtk.css gtk-dark.css assets; do [ -e "$SRC/$f" ] && ln -sfn "$SRC/$f" "$HOME/.config/gtk-4.0/$f"; done
+  # Barra superior (necesita la extensión User Themes)
+  if gnome-extensions info user-theme@gnome-shell-extensions.gcampax.github.com >/dev/null 2>&1; then
+    gnome-extensions enable user-theme@gnome-shell-extensions.gcampax.github.com
+    [ -d "$HOME/.themes/$T/gnome-shell" ] && gsettings set org.gnome.shell.extensions.user-theme name "$T"
+  fi
+else
+  gsettings set org.gnome.desktop.interface gtk-theme 'Yaru'
+fi
+notify-send "Tema" "Aplicado Gruvbox claro (Omarchy)" 2>/dev/null || true

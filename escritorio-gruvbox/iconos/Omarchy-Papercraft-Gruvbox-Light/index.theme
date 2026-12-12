@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Omarchy Papercraft Gruvbox Light
+Comment=Iconos Papercraft de Omarchy en colores Gruvbox claro
+Inherits=Yaru-olive,Yaru,hicolor
+Directories=scalable/apps
+
+[scalable/apps]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications

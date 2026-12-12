@@ -1,0 +1,7 @@
+[Unit]
+Description=Apagar Windows (WinApps) si lleva 5 minutos en pausa
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/winapps-apagar-inactivo
+TimeoutStartSec=200
