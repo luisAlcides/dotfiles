@@ -87,11 +87,11 @@ Claude Code). Si ha caducado, el menú te dice que abras Claude Code.
 
 Los umbrales están en `lib/util.js`:
 
-| Consumo | Color | Kanagawa |
+| Consumo | Color | Gruvbox Light |
 |---------|-------|----------|
-| < 50 %  | verde | `#98bb6c` |
-| 50–79 % | ámbar | `#e6c384` |
-| ≥ 80 %  | rojo  | `#e46876` |
+| < 50 %  | verde | `#79740e` |
+| 50–79 % | ámbar | `#b57614` |
+| ≥ 80 %  | rojo  | `#9d0006` |
 
 ## Ajustes
 

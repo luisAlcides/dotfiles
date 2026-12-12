@@ -1,4 +1,8 @@
-/* Kanagawa: cálido, discreto y legible sobre el panel del sistema.
+/* Gruvbox Light: a juego con el tema Gruvbox-Light del escritorio.
+ *
+ * Fondos bg0 #fbf1c7 / bg0_s #f2e5bc, texto fg #3c3836 y los acentos "faded"
+ * (los oscuros), que son los que se leen sobre crema. Los colores de las barras
+ * están en BAR_COLORS, en extension.js: si cambias uno, cambia el otro.
  *
  * Las tipografías van en `em`, relativas a la fuente del shell
  * (org.gnome.desktop.interface font-name, ~11pt ≈ 14.7px por defecto). Así la
@@ -8,47 +12,47 @@
  * Lo estructural (paddings, spacing, grosores) se queda en px: GNOME ya escala
  * eso por el factor HiDPI del monitor, y en `em` se descuadraría respecto al
  * resto del panel. */
-.ai-usage-panel { spacing: 12px; }
+.ai-usage-panel { spacing: 12px; padding: 0 10px; border-radius: 10px; background-color: #fbf1c7; }
 .ai-usage-chip { spacing: 5px; }
 .ai-usage-sym { font-size: 1.15em; }
 .ai-usage-val { font-size: 1.05em; font-weight: bold; min-width: 2.2em; }
-.provider-claude { color: #dca383; }
-.provider-codex { color: #7fb4ca; }
-.lvl-ok { color: #98bb6c; }
-.lvl-warn { color: #e6c384; }
-.lvl-crit { color: #e46876; }
-.lvl-unknown { color: #a6a6b3; }
+.provider-claude { color: #af3a03; }
+.provider-codex { color: #076678; }
+.lvl-ok { color: #79740e; }
+.lvl-warn { color: #b57614; }
+.lvl-crit { color: #9d0006; }
+.lvl-unknown { color: #665c54; }
 
-.ai-usage-menu { width: 28em; padding: 8px; }
+.ai-usage-menu { width: 28em; padding: 8px; background-color: #fbf1c7; color: #3c3836; }
 .ai-usage-heading { spacing: 4px; padding: 6px 6px 10px; }
-.ai-usage-heading-title { color: #e7e3d5; font-size: 1.35em; font-weight: bold; }
-.ai-usage-subtitle { font-size: 0.9em; color: #a6a6b3; }
+.ai-usage-heading-title { color: #3c3836; font-size: 1.35em; font-weight: bold; }
+.ai-usage-subtitle { font-size: 0.9em; color: #665c54; }
 .ai-usage-card-item { padding: 5px 10px; }
 .ai-usage-card {
     spacing: 14px;
     padding: 16px;
     border-radius: 14px;
-    background-color: rgba(36, 36, 46, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    color: #e7e3d5;
+    background-color: #f2e5bc;
+    border: 1px solid #d5c4a1;
+    color: #3c3836;
 }
 .ai-usage-card-header { spacing: 10px; }
 .ai-usage-provider-icon { font-size: 1.55em; }
 .ai-usage-title { font-size: 1.15em; font-weight: bold; }
 .ai-usage-plan {
-    color: #d6d3e0;
+    color: #504945;
     font-size: 0.85em;
     font-weight: bold;
-    background-color: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: #ebdbb2;
+    border: 1px solid #d5c4a1;
     border-radius: 8px;
     padding: 3px 9px;
 }
 .ai-usage-windows { spacing: 14px; }
 .ai-usage-window { spacing: 6px; }
-.ai-usage-wlabel { color: #d0cddd; font-size: 0.96em; }
+.ai-usage-wlabel { color: #504945; font-size: 0.96em; }
 .ai-usage-pct { font-size: 1.4em; font-weight: bold; }
 .ai-usage-progress { height: 8px; }
-.ai-usage-reset { color: #9c99ad; font-size: 0.88em; }
-.ai-usage-foot { color: #8e8b9e; font-size: 0.85em; }
-.ai-usage-error { color: #e6b390; font-size: 0.9em; }
+.ai-usage-reset { color: #665c54; font-size: 0.88em; }
+.ai-usage-foot { color: #665c54; font-size: 0.85em; }
+.ai-usage-error { color: #9d0006; font-size: 0.9em; }

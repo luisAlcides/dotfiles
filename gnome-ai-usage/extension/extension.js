@@ -28,6 +28,16 @@ const TICK_SEC = 30;            // repinta las cuentas atrás
 const CLAUDE_SYMBOL = '✳';
 const CHATGPT_SYMBOL = '◇';
 
+// Gruvbox Light, los mismos tonos que .lvl-* en stylesheet.css (RGBA 0-1 para Cairo)
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).concat(1);
+const BAR_TRACK = hex('#d5c4a1');
+const BAR_COLORS = {
+    ok: hex('#79740e'),
+    warn: hex('#b57614'),
+    crit: hex('#9d0006'),
+    unknown: hex('#665c54'),
+};
+
 /** Barra continua dibujada a la anchura disponible, incluido 0 % real. */
 function usageBar(pct) {
     const area = new St.DrawingArea({
@@ -51,16 +61,10 @@ function usageBar(pct) {
             cr.setSourceRGBA(...color);
             cr.fill();
         };
-        rounded(width, [1, 1, 1, 0.09]);
-        const colors = {
-            ok: [0.60, 0.73, 0.42, 1],
-            warn: [0.90, 0.76, 0.52, 1],
-            crit: [0.89, 0.41, 0.46, 1],
-            unknown: [0.55, 0.55, 0.60, 1],
-        };
+        rounded(width, BAR_TRACK);
         const fillRatio = Math.max(0, Math.min(1, (pct ?? 0) / 100));
         if (fillRatio > 0)
-            rounded(Math.max(height, width * fillRatio), colors[level(pct)]);
+            rounded(Math.max(height, width * fillRatio), BAR_COLORS[level(pct)]);
         cr.$dispose();
     });
     return area;
