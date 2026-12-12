@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# ==============================================================================
+#  escaneo-mensual — análisis antimalware desatendido (lo lanza un timer)
+# ==============================================================================
+#  Instalado en /usr/local/sbin/escaneo-mensual por configurar-escaneo.sh.
+#  Ejecuta ClamAV + rkhunter + chkrootkit, guarda los informes en
+#  ~USUARIO/blindaje-logs/AAAA-MM-DD-mensual/ y avisa con una notificación
+#  de escritorio. Para no avisar siempre de lo mismo:
+#    - ClamAV: ignora el archivo de prueba EICAR.
+#    - chkrootkit: descarta los falsos positivos conocidos de Ubuntu 26.04
+#      (uutils, chronyd como "BPFDoor", sniffer de NetworkManager/wpa_supplicant)
+#      siempre que los binarios estén verificados con dpkg.
+#    - rkhunter / chkrootkit: solo cuenta los avisos NUEVOS respecto al
+#      último escaneo.
+# ==============================================================================
+set -u
+[ "$(id -u)" -eq 0 ] || { echo "Necesita root"; exit 1; }
+[ -r /etc/default/escaneo-mensual ] && . /etc/default/escaneo-mensual
+USUARIO="${USUARIO:-${SUDO_USER:-}}"
+[ -n "$USUARIO" ] || { echo "Define USUARIO en /etc/default/escaneo-mensual"; exit 1; }
+HOME_USR=$(getent passwd "$USUARIO" | cut -d: -f6)
+UID_USR=$(id -u "$USUARIO")
+BASE="$HOME_USR/blindaje-logs"
+LOG="$BASE/$(date +%F)-mensual"
+ESTADO=/var/lib/escaneo-mensual
+mkdir -p "$LOG" "$ESTADO"
+
+avisar() {  # urgencia titulo cuerpo
+    local bus="/run/user/$UID_USR/bus"
+    if [ -S "$bus" ]; then
+        runuser -u "$USUARIO" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" \
+            notify-send -u "$1" -i security-high -a "Escaneo mensual" "$2" "$3" 2>/dev/null || true
+    fi
+    echo "[$1] $2 — $3"
+}
+
+avisar low "Escaneo mensual" "Empezando el análisis antimalware (tarda ~1 h, en segundo plano)."
+
+# Firmas al día (si el servicio freshclam está corriendo ya lo están)
+systemctl is-active -q clamav-freshclam || freshclam --quiet 2>/dev/null
+
+# --- ClamAV --------------------------------------------------------------------
+clamscan -r -i --max-filesize=200M --max-scansize=400M \
+    --exclude-dir='/\.local/ollama' --exclude-dir='/\.ollama/models' \
+    --exclude-dir='/\.cache' --exclude-dir='/node_modules' \
+    /home /tmp /var/tmp /dev/shm /opt /usr/local /etc /root /boot \
+    > "$LOG/clamav.txt" 2>&1
+grep ' FOUND$' "$LOG/clamav.txt" | grep -v 'Eicar-Test-Signature' > "$LOG/amenazas.txt" || true
+N_VIRUS=$(wc -l < "$LOG/amenazas.txt")
+
+# --- rkhunter --------------------------------------------------------------------
+rkhunter --update >/dev/null 2>&1
+rkhunter --check --sk --rwo --nocolors > "$LOG/rkhunter.txt" 2>&1
+grep '^Warning' "$LOG/rkhunter.txt" | sort -u > "$ESTADO/rkhunter.nuevo"
+
+# --- chkrootkit ------------------------------------------------------------------
+chkrootkit -q > "$LOG/chkrootkit.txt" 2>&1
+UUTILS_OK=0; dpkg --verify rust-coreutils 2>/dev/null | grep -q . || UUTILS_OK=1
+filtrar_chk() {
+    local l pid
+    while IFS= read -r l; do
+        # uutils (coreutils en Rust) verificados: chkrootkit no los reconoce
+        if [[ $UUTILS_OK == 1 && "$l" =~ ^Checking\ \`(basename|date|dirname|echo|env|[a-z0-9]+)\'\.\.\.\ INFECTED$ ]] \
+           && readlink -f "/usr/bin/${BASH_REMATCH[1]}" | grep -q '/usr/lib/cargo/bin/coreutils/'; then
+            continue
+        fi
+        # "BPFDoor" en /proc/PID/stack: solo es falso positivo si el PID es chronyd
+        if [[ "$l" =~ ^/proc/([0-9]+)/stack$ ]]; then
+            pid=${BASH_REMATCH[1]}
+            [[ "$(cat /proc/$pid/comm 2>/dev/null)" == chronyd ]] && continue
+            echo "BPFDoor? /proc/$pid/stack ($(cat /proc/$pid/comm 2>/dev/null))"; continue
+        fi
+        # Interfaces en modo paquete por la WiFi/DHCP
+        [[ "$l" =~ PACKET\ SNIFFER\((/usr/sbin/(NetworkManager|wpa_supplicant)\[[0-9]+\](,\ )?)+\)$ ]] && continue
+        # Archivos ocultos que vienen de paquetes oficiales
+        [[ "$l" == *"[From Debian package:"* ]] && continue
+        [[ "$l" =~ ^(WARNING:|Checking|$) ]] && [[ "$l" != *INFECTED* ]] && continue
+        echo "$l"
+    done
+}
+filtrar_chk < "$LOG/chkrootkit.txt" | sed -E 's/\[[0-9]+\]/[PID]/g' | sort -u > "$ESTADO/chkrootkit.nuevo"
+
+# --- Comparar con el escaneo anterior ---------------------------------------------
+nuevos() {  # nombre -> líneas que no estaban la vez anterior
+    local f="$ESTADO/$1"
+    if [ -f "$f.anterior" ]; then comm -13 "$f.anterior" "$f.nuevo"; else cat "$f.nuevo"; fi
+}
+nuevos rkhunter   > "$LOG/rkhunter-nuevos.txt"
+nuevos chkrootkit > "$LOG/chkrootkit-nuevos.txt"
+N_RKH=$(wc -l < "$LOG/rkhunter-nuevos.txt")
+N_CHK=$(wc -l < "$LOG/chkrootkit-nuevos.txt")
+mv "$ESTADO/rkhunter.nuevo" "$ESTADO/rkhunter.anterior"
+mv "$ESTADO/chkrootkit.nuevo" "$ESTADO/chkrootkit.anterior"
+# Las actualizaciones legítimas cambian binarios: nueva línea base para rkhunter
+rkhunter --propupd -q 2>/dev/null
+
+ARCH=$(grep -E '^Scanned files' "$LOG/clamav.txt" | awk '{print $3}')
+{
+    echo "Escaneo mensual $(date '+%F %H:%M')"
+    echo "ClamAV: ${ARCH:-?} archivos, $N_VIRUS amenaza(s) (EICAR ignorado)"
+    echo "rkhunter: $N_RKH aviso(s) nuevo(s) · chkrootkit: $N_CHK aviso(s) nuevo(s)"
+} > "$LOG/resumen.txt"
+chown -R "$USUARIO:$USUARIO" "$BASE"
+cat "$LOG/resumen.txt"
+
+if (( N_VIRUS > 0 )); then
+    avisar critical "⚠ Malware detectado ($N_VIRUS)" "$(head -3 "$LOG/amenazas.txt" | sed 's/: / → /')
+Informe: $LOG"
+elif (( N_RKH + N_CHK > 0 )); then
+    avisar normal "Escaneo: $((N_RKH + N_CHK)) aviso(s) nuevo(s)" \
+        "Sin virus. Revisa rkhunter-nuevos.txt / chkrootkit-nuevos.txt en $LOG (pueden ser falsos positivos tras actualizar)."
+else
+    avisar low "Escaneo mensual: todo limpio ✔" "${ARCH:-?} archivos analizados, sin amenazas ni avisos nuevos."
+fi

@@ -18,7 +18,36 @@ Los informes quedan en `~/blindaje-logs/AAAA-MM-DD/`
 (`clamav.txt`, `rkhunter.txt`, `chkrootkit.txt`, `lynis.txt`, `firmware.txt`).
 Al terminar, **reiniciar**: kernel nuevo y grupos `docker`/`libvirt`/`kvm`.
 
-## Qué hace
+## Escaneo mensual automático
+
+ClamAV **no vigila en tiempo real**: las firmas se actualizan solas, el análisis no.
+`configurar-escaneo.sh` instala un timer de systemd que lo hace solo:
+
+```bash
+sudo bash seguridad/configurar-escaneo.sh            # instalar (tras blindar.sh)
+sudo bash seguridad/configurar-escaneo.sh --quitar   # desinstalar
+sudo systemctl start --no-block escaneo-mensual      # lanzarlo ahora
+journalctl -u escaneo-mensual -f                     # ver progreso
+systemctl list-timers escaneo-mensual.timer          # próxima ejecución
+```
+
+- **Día 1 de cada mes a las 14:00.** Si el PC estaba apagado, se hace al encender
+  (`Persistent=true`). Solo con el cargador conectado (`ConditionACPower`).
+- **Prioridad mínima** de CPU y disco: el PC sigue usable mientras escanea (~1 h).
+- **Notificación de escritorio** al empezar y al terminar: "todo limpio",
+  "N avisos nuevos" o, en rojo, "malware detectado".
+- **Sin ruido**: ignora EICAR y los falsos positivos de la tabla de abajo
+  (solo si `dpkg --verify` confirma que los binarios son los oficiales; el
+  "BPFDoor" solo se descarta si el PID es `chronyd`), y de rkhunter/chkrootkit
+  avisa solo de lo **nuevo** respecto al mes anterior.
+- Informes en `~/blindaje-logs/AAAA-MM-DD-mensual/` (`resumen.txt`,
+  `amenazas.txt`, `*-nuevos.txt` y los informes completos).
+
+Archivos: `/usr/local/sbin/escaneo-mensual`, `/etc/default/escaneo-mensual`
+(usuario a notificar), `/etc/systemd/system/escaneo-mensual.{service,timer}`,
+estado entre escaneos en `/var/lib/escaneo-mensual/`.
+
+## Qué hace `blindar.sh`
 
 | Paso | Detalle |
 |---|---|
