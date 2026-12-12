@@ -12,16 +12,20 @@
  * Lo estructural (paddings, spacing, grosores) se queda en px: GNOME ya escala
  * eso por el factor HiDPI del monitor, y en `em` se descuadraría respecto al
  * resto del panel. */
-.ai-usage-panel { spacing: 12px; padding: 0 10px; border-radius: 10px; background-color: #fbf1c7; }
+/* En la barra, un color por servicio (tonos vivos de Gruvbox, para barra oscura):
+ * el primer chip es Claude y el último Codex. */
+.ai-usage-panel { spacing: 12px; }
+.ai-usage-panel .ai-usage-chip:first-child StLabel { color: #fe8019; }
+.ai-usage-panel .ai-usage-chip:last-child StLabel { color: #83a598; }
 .ai-usage-chip { spacing: 5px; }
 .ai-usage-sym { font-size: 1.15em; }
 .ai-usage-val { font-size: 1.05em; font-weight: bold; min-width: 2.2em; }
-.provider-claude { color: #af3a03; }
-.provider-codex { color: #076678; }
-.lvl-ok { color: #79740e; }
-.lvl-warn { color: #b57614; }
-.lvl-crit { color: #9d0006; }
-.lvl-unknown { color: #665c54; }
+.ai-usage-menu .provider-claude { color: #af3a03; }
+.ai-usage-menu .provider-codex { color: #076678; }
+.ai-usage-menu .lvl-ok { color: #79740e; }
+.ai-usage-menu .lvl-warn { color: #b57614; }
+.ai-usage-menu .lvl-crit { color: #9d0006; }
+.ai-usage-menu .lvl-unknown { color: #665c54; }
 
 .ai-usage-menu { width: 28em; padding: 8px; background-color: #fbf1c7; color: #3c3836; }
 .ai-usage-heading { spacing: 4px; padding: 6px 6px 10px; }

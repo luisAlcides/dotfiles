@@ -85,6 +85,8 @@ Claude Code). Si ha caducado, el menú te dice que abras Claude Code.
 
 ## Colores
 
+En la barra superior cada servicio tiene su color fijo: Claude naranja `#fe8019`,
+Codex azul `#83a598`. El color según el consumo solo se usa en el menú.
 Los umbrales están en `lib/util.js`:
 
 | Consumo | Color | Gruvbox Light |

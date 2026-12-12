@@ -36,6 +36,10 @@ fi
 git -C "$SRC_DIR/Gruvbox-GTK-Theme" fetch -q origin "$GTK_COMMIT" 2>/dev/null || true
 git -C "$SRC_DIR/Gruvbox-GTK-Theme" checkout -q "$GTK_COMMIT"
 (cd "$SRC_DIR/Gruvbox-GTK-Theme/themes" && ./install.sh -c light)
+# Barra superior oscura con letras crema (se reemplaza el bloque si ya estaba)
+CSS_SHELL="$HOME/.themes/Gruvbox-Light/gnome-shell/gnome-shell.css"
+sed -i '/>>> barra-superior/,/<<< barra-superior/d' "$CSS_SHELL"
+cat "$AQUI/barra-superior.css" >> "$CSS_SHELL"
 
 # 3. Iconos ----------------------------------------------------------------------
 paso "Iconos $ICONOS"

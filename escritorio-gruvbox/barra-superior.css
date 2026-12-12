@@ -1,0 +1,27 @@
+/* >>> barra-superior (dotfiles) >>>
+ * Barra en Gruvbox oscuro con letras crema. El tema la trae crema translúcida
+ * con texto oscuro al 60 %, ilegible sobre un fondo de pantalla oscuro. */
+#panel, #panel:overview { background-color: #282828; color: #fbf1c7; }
+#panel .panel-button,
+#panel .panel-button.clock-display,
+#panel .panel-button.clock-display .clock,
+#panel:overview StLabel,
+#panel:overview StIcon { color: #fbf1c7; }
+#panel .panel-button:hover,
+#panel .panel-button:hover.clock-display .clock,
+#panel .panel-button:active, #panel .panel-button:active:hover,
+#panel .panel-button:focus, #panel .panel-button:focus:hover,
+#panel .panel-button:checked, #panel .panel-button:checked:hover,
+#panel .panel-button:active.clock-display .clock,
+#panel .panel-button:focus.clock-display .clock,
+#panel .panel-button:checked.clock-display .clock {
+  color: #fabd2f;
+  box-shadow: inset 0 0 0 1000px #3c3836;
+}
+#panel .panel-button:hover.clock-display,
+#panel .panel-button:active.clock-display,
+#panel .panel-button:focus.clock-display,
+#panel .panel-button:checked.clock-display { box-shadow: none; }
+#panel .panel-button#panelActivities .workspace-dot,
+#panel:overview .panel-button#panelActivities .workspace-dot { background-color: #fbf1c7; }
+/* <<< barra-superior (dotfiles) <<< */
